@@ -10,8 +10,9 @@ These rules apply throughout this repository.
 
 ## Environment file access
 
-- All files whose names match `.env*` are barred from being read, at any directory depth, including example and template files. A file mention or attachment does not grant permission to read them.
-- Do not open, search, parse, source, copy, or extract variable names or values from these files, even with intended redaction. Exclude `.env*` from all content searches and bulk file reads.
+- All files whose names match `.env*` are barred from being read, at any directory depth, except files named exactly `.env.example` under the sanitization rule below. A file mention or attachment alone does not grant permission to read other environment files.
+- Whenever `.env.example` is added or changed, inspect and sanitize it before committing. Keep only clearly fake placeholders, empty secret values, and safe example URLs; remove real credentials, tokens, connection strings, and private deployment details. Review the staged version before committing. Reading or editing `.env.example` for this purpose is allowed; never populate it from other environment files.
+- Do not open, search, parse, source, copy, or extract variable names or values from other environment files, even with intended redaction. Exclude `.env*` from all content searches and bulk file reads; inspect `.env.example` separately when sanitizing it.
 - Do not bypass this restriction by inspecting process environments, logs, generated copies, or other outputs to recover their values. Never print or reproduce environment secrets.
 - If troubleshooting requires environment information, ask the user for a non-secret description or sanitized diagnostic result instead.
 
