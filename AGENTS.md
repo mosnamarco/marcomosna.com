@@ -8,6 +8,14 @@ These rules apply throughout this repository.
 - Do not run any Git commands unless the user has approved them or explicitly requested the relevant Git operation.
 - When the user asks a question, answer it. Do not treat a question as permission to implement changes.
 
+## Versioning
+
+- Only bump the project version in [package.json](./package.json) when preparing an explicitly authorized commit whose changes have passed the relevant verification checks, following the `MAJOR.MINOR.PATCH` rules in [README.md](./README.md). Do not bump for uncommitted work or when required checks fail or remain unrun.
+- Increment **MAJOR** for breaking changes or major portfolio revisions, **MINOR** for new features or sections that preserve existing functionality, and **PATCH** for bug fixes or small content, styling, documentation, or project-instruction updates.
+- Include one bump in the same verified commit as the changes, choosing the highest applicable level across that commit. Reset minor and patch to zero for a major bump, and patch to zero for a minor bump.
+- If no project version exists yet, initialize it to `0.0.1` for the first verified patch commit. Keep any existing copies of the project version in sync, including lockfile metadata where present; do not change dependency versions.
+- When a version is bumped, report the old and new versions and the verification performed. Version bumps do not authorize Git commands, commits, tags, or publishing.
+
 ## Reuse components before adding code
 
 - Before implementing a feature, inspect the relevant code and existing components, styles, utilities, and dependencies. Reuse an existing solution when it meets the requirement.

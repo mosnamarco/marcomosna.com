@@ -1,5 +1,6 @@
 {
   "name": "marcomosnacom",
+  "version": "0.0.1",
   "private": true,
   "type": "module",
   "imports": {
@@ -16,6 +17,7 @@
     "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
+    "@neondatabase/neon-js": "0.9.0-beta",
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/react-devtools": "0.10.15",
     "@tanstack/react-router": "1.170.46",
@@ -24,6 +26,7 @@
     "motion": "^14.14.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "react-router-dom": "^7.18.7",
     "tailwindcss": "^4.1.18"
   },
   "devDependencies": {

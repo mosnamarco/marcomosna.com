@@ -1,4 +1,16 @@
-Welcome to your new TanStack Start app!
+# marcomosna.com
+
+Source code for the [marcomosna.com](https://marcomosna.com) portfolio, built with TanStack Start.
+
+## Versioning
+
+This project uses `MAJOR.MINOR.PATCH` versioning:
+
+- **MAJOR**: breaking changes or major revisions to the portfolio.
+- **MINOR**: new features or sections that preserve existing functionality.
+- **PATCH**: bug fixes and small content, styling, or documentation updates.
+
+For example, `1.2.3` represents major version 1, minor version 2, and patch version 3. Incrementing a major or minor version resets the following numbers to zero.
 
 # Getting Started
 
