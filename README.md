@@ -14,12 +14,36 @@ For example, `1.2.3` represents major version 1, minor version 2, and patch vers
 
 # Getting Started
 
+Use Node.js 22.13+ and npm 11.19+ to enforce the project's install-script policy.
 To run this application:
 
 ```bash
 npm install
 npm run dev
 ```
+
+Use `npm ci` for clean installs and CI. Dependency install scripts require explicit
+approval in `package.json`; review `npm install-scripts ls` before approving a new
+package/version. Keep `strict-allow-scripts` enabled and avoid blanket approvals.
+
+The Tailwind Typography override keeps its selector parser on patched version
+6.1.5 until the plugin updates its dependency.
+
+Cloudflare SDK 5.2.0 uses FormData 6.0.3 through a scoped override to remove the
+deprecated `node-domexception` polyfill. Recheck this override when Wrangler
+updates its Cloudflare SDK dependency.
+
+## Authentication configuration
+
+The auth module requires `DATABASE_URL`. Set `BETTER_AUTH_URL` to the public
+HTTPS URL in production (`NODE_ENV=production`); localhost URLs and URLs with
+embedded credentials are rejected. Outside production, an unset URL defaults to
+`http://localhost:5173`. Set an explicit localhost URL to use another local port.
+HTTP is allowed only for localhost hosts outside production.
+
+Database connection acquisition times out after five seconds. Idle pool errors
+are logged without connection details; query failures still propagate to callers.
+The auth API handler and sign-in methods still need to be wired up.
 
 # Building For Production
 
@@ -44,7 +68,6 @@ If you prefer not to use Tailwind CSS:
 
 ## Linting & Formatting
 
-
 This project uses [eslint](https://eslint.org/) and [prettier](https://prettier.io/) for linting and formatting. Eslint is configured using [tanstack/eslint-config](https://tanstack.com/config/latest/docs/eslint). The following scripts are available:
 
 ```bash
@@ -52,7 +75,6 @@ npm run lint
 npm run format
 npm run check
 ```
-
 
 ## Deploy to Cloudflare Workers
 
@@ -65,8 +87,6 @@ This project uses the Cloudflare Vite plugin (configured in `vite.config.ts`) an
 For production env vars, run `wrangler secret put MY_VAR` for each secret listed in `.env.example`. Public (non-secret) vars go in `wrangler.jsonc` under `vars`.
 
 KV, D1, R2, and Durable Object bindings are configured in `wrangler.jsonc` — see https://developers.cloudflare.com/workers/wrangler/configuration/.
-
-
 
 ## Routing
 
@@ -85,7 +105,7 @@ Now that you have two routes you can use a `Link` component to navigate between 
 To use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.
 
 ```tsx
-import { Link } from "@tanstack/react-router";
+import { Link } from '@tanstack/react-router'
 ```
 
 Then anywhere in your JSX you can use it like so:
@@ -153,11 +173,11 @@ const getServerTime = createServerFn({
 // Use in a component
 function MyComponent() {
   const [time, setTime] = useState('')
-  
+
   useEffect(() => {
     getServerTime().then(setTime)
   }, [])
-  
+
   return <div>Server time: {time}</div>
 }
 ```
@@ -210,11 +230,9 @@ function PeopleComponent() {
 
 Loaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).
 
-
 # Demo files
 
 Files prefixed with `demo` can be safely deleted. They are there to provide a starting point for you to play around with the features you've installed.
-
 
 # Learn More
 

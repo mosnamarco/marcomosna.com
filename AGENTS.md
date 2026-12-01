@@ -8,6 +8,13 @@ These rules apply throughout this repository.
 - Do not run any Git commands unless the user has approved them or explicitly requested the relevant Git operation.
 - When the user asks a question, answer it. Do not treat a question as permission to implement changes.
 
+## Environment file access
+
+- All files whose names match `.env*` are barred from being read, at any directory depth, including example and template files. A file mention or attachment does not grant permission to read them.
+- Do not open, search, parse, source, copy, or extract variable names or values from these files, even with intended redaction. Exclude `.env*` from all content searches and bulk file reads.
+- Do not bypass this restriction by inspecting process environments, logs, generated copies, or other outputs to recover their values. Never print or reproduce environment secrets.
+- If troubleshooting requires environment information, ask the user for a non-secret description or sanitized diagnostic result instead.
+
 ## Versioning
 
 - Only bump the project version in [package.json](./package.json) when preparing an explicitly authorized commit whose changes have passed the relevant verification checks, following the `MAJOR.MINOR.PATCH` rules in [README.md](./README.md). Do not bump for uncommitted work or when required checks fail or remain unrun.
@@ -65,3 +72,32 @@ Follow [Google's SEO Starter Guide](https://developers.google.com/search/docs/fu
 - Verify the behavior affected by the change. Add focused tests for non-trivial interaction logic, especially linked state, boundaries, and recommendation rules.
 - Check responsive layouts and keyboard behavior for UI changes. Run relevant existing checks and report what was actually verified.
 - Do not claim unrun checks passed. Clearly identify placeholders, disconnected backend features, and material limitations.
+
+## **Post-Implementation Audit**
+
+After completing an implementation, audit all changes for:
+
+- **Requirements Compliance** — Verify that the implementation satisfies all requirements and acceptance criteria.
+- **Functional Correctness** — Check business logic, edge cases, and unintended behavior.
+- **Security** — Check authorization, input validation, data exposure, and vulnerabilities.
+- **Data Integrity** — Check database constraints, transactions, race conditions, and duplicate operations.
+- **Error Handling** — Verify failure scenarios, recovery mechanisms, and meaningful errors.
+- **Performance** — Identify unnecessary queries, expensive operations, and resource inefficiencies.
+- **Maintainability** — Check readability, separation of concerns, duplication, and unnecessary complexity.
+- **Consistency** — Ensure adherence to existing architecture, conventions, and coding patterns.
+- **Regression Risks** — Identify affected dependencies, existing features, and unintended changes.
+- **Test Coverage** — Verify critical paths, edge cases, and failure scenarios.
+- **Scope Compliance** — Ensure no unrelated changes, unnecessary abstractions, or undocumented assumptions.
+- **Documentation** — Update affected documentation, API contracts, and configuration requirements.
+
+### **Audit Rules**
+
+- Review the complete diff and affected dependencies.
+- Run relevant tests, linting, type checking, and builds.
+- Classify findings as `Critical`, `High`, `Medium`, or `Low`.
+- Resolve in-scope Critical and High findings, then re-audit affected changes.
+- Report unresolved findings, risks, assumptions, and verification limitations.
+- Do not introduce unrelated refactoring during remediation.
+- Never claim verification without supporting evidence.
+
+**Audit depth must be proportional to the complexity and risk of the implementation.** Small changes require focused audits; changes involving payments, authentication, databases, or public APIs require deeper audits.

@@ -9,7 +9,11 @@ test('pointer coordinates are written as viewport pixels and removed on cleanup'
   const properties = new Map<string, string>()
   const style = {
     setProperty: (name: string, value: string) => properties.set(name, value),
-    removeProperty: (name: string) => properties.delete(name),
+    removeProperty: (name: string) => {
+      const previousValue = properties.get(name) ?? ''
+      properties.delete(name)
+      return previousValue
+    },
   }
 
   setPointerCoordinates(style, {
@@ -33,7 +37,6 @@ test('touch pointer events do not change the focus coordinates', () => {
   const properties = new Map<string, string>()
   const style = {
     setProperty: (name: string, value: string) => properties.set(name, value),
-    removeProperty: (name: string) => properties.delete(name),
   }
 
   setPointerCoordinates(style, {
