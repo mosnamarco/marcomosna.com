@@ -39,7 +39,7 @@ export default function ProjectCard({
             href={link.href}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={`Visit ${title} (opens in a new tab)`}
+            aria-label={`${link.label} — ${title} (opens in a new tab)`}
           >
             {link.label}
           </a>

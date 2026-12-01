@@ -6,6 +6,19 @@ import {
   updateBalance,
 } from './project-balance.ts'
 
+test('repeated scope round trips preserve the timeline and budget allocation', () => {
+  for (const scope of [24, 25, 26]) {
+    const original = { scope, timeline: 40, budget: 60 + scope }
+    let state = original
+    for (let count = 0; count < 100; count++) {
+      for (const value of [scope + 1, scope, scope - 1, scope]) {
+        state = updateBalance(state, 'scope', value)
+      }
+      assert.deepEqual(state, original)
+    }
+  }
+})
+
 test('sliders remain bounded and preserve the illustrative balance across sequential changes', () => {
   let state = initialBalance
   for (const field of ['scope', 'timeline', 'budget'] as const) {

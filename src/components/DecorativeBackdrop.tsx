@@ -22,5 +22,15 @@ export default function DecorativeBackdrop() {
     }
   }, [])
 
-  return <div className="decorative-backdrop" aria-hidden="true" />
+  return (
+    <>
+      <div className="decorative-backdrop" aria-hidden="true" />
+      <div className="page-corners" aria-hidden="true">
+        <span className="page-corner page-corner-top-left" />
+        <span className="page-corner page-corner-top-right" />
+        <span className="page-corner page-corner-bottom-left" />
+        <span className="page-corner page-corner-bottom-right" />
+      </div>
+    </>
+  )
 }

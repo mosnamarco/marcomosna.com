@@ -38,9 +38,11 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body className="font-sans antialiased [overflow-wrap:anywhere]">
-        <DecorativeBackdrop />
-        <Header />
-        {children}
+        <div className="relative isolate flow-root">
+          <DecorativeBackdrop />
+          <Header />
+          {children}
+        </div>
         <Footer />
         <TanStackDevtools
           config={{

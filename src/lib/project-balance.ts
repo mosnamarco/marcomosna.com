@@ -18,7 +18,12 @@ export function updateBalance(
   if (field === 'scope') {
     next.timeline = Math.max(
       next.scope,
-      clamp(previous.timeline + (next.scope - previous.scope) / 2),
+      // Round endpoints so reversing a scope change also reverses its allocation.
+      clamp(
+        previous.timeline +
+          Math.round(next.scope / 2) -
+          Math.round(previous.scope / 2),
+      ),
     )
     next.budget = 100 + next.scope - next.timeline
   } else {

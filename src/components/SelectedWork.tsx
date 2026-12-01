@@ -1,5 +1,6 @@
 import ProjectCard from './ProjectCard'
 import { motion } from 'motion/react'
+import { Link } from '@tanstack/react-router'
 import SectionDivider from './SectionDivider'
 import type { ProjectCardProps } from './ProjectCard'
 
@@ -125,7 +126,11 @@ export default function SelectedWork() {
       viewport={{ once: true, amount: 0.1 }}
       transition={{ duration: 1, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
     >
-      <SectionDivider id="work-heading">selected client work.</SectionDivider>
+      <SectionDivider id="work-heading">
+        <Link to="/" hash="work">
+          selected client work.
+        </Link>
+      </SectionDivider>
       <div className="project-grid">
         {projects.map((project) => (
           <ProjectCard key={project.title} {...project} />

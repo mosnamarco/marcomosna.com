@@ -26,7 +26,9 @@ export default function ContactSection() {
       aria-labelledby="contact-heading"
     >
       <SectionDivider id="contact-heading">
-        want something built?
+        <Link to="/" hash="contact">
+          want something built?
+        </Link>
       </SectionDivider>
       <div className="contact-grid">
         <motion.div
