@@ -4,9 +4,9 @@ import {
   getRecommendation,
   initialBalance,
   updateBalance,
-} from './project-balance.ts'
+} from '../../src/lib/project-balance.ts'
 
-test('repeated scope round trips preserve the timeline and budget allocation', () => {
+test('Project balance: preserve time and budget after repeated scope round trips', () => {
   for (const scope of [24, 25, 26]) {
     const original = { scope, timeline: 40, budget: 60 + scope }
     let state = original
@@ -19,7 +19,7 @@ test('repeated scope round trips preserve the timeline and budget allocation', (
   }
 })
 
-test('sliders remain bounded and preserve the illustrative balance across sequential changes', () => {
+test('Project balance: keep sliders bounded and totals balanced across sequential changes', () => {
   let state = initialBalance
   for (const field of ['scope', 'timeline', 'budget'] as const) {
     for (const value of [0, 100, 25, 75, 50, -10, 110]) {
@@ -34,7 +34,7 @@ test('sliders remain bounded and preserve the illustrative balance across sequen
   }
 })
 
-test('less time increases budget; less budget increases time; more scope needs resources', () => {
+test('Project balance: trade time against budget and increase resources for added scope', () => {
   assert.ok(
     updateBalance(initialBalance, 'timeline', 30).budget >
       initialBalance.budget,

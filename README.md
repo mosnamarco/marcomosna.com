@@ -26,24 +26,138 @@ Use `npm ci` for clean installs and CI. Dependency install scripts require expli
 approval in `package.json`; review `npm install-scripts ls` before approving a new
 package/version. Keep `strict-allow-scripts` enabled and avoid blanket approvals.
 
-The Tailwind Typography override keeps its selector parser on patched version
-6.1.5 until the plugin updates its dependency.
-
 Cloudflare SDK 5.2.0 uses FormData 6.0.3 through a scoped override to remove the
 deprecated `node-domexception` polyfill. Recheck this override when Wrangler
 updates its Cloudflare SDK dependency.
 
+## Prisma 7
+
+The project uses Prisma ORM 7 with the PostgreSQL driver adapter. Models live in
+[`src/prisma/schema.prisma`](src/prisma/schema.prisma); the server client is
+created with `createDb(env.HYPERDRIVE.connectionString)` from
+[`src/prisma/db.ts`](src/prisma/db.ts) inside a request handler. Query it with
+`db.user.findMany()` or `db.post.findMany()`, and always call `await db.$disconnect()`
+in a `finally` block. Do not share clients or pools between Worker requests.
+
+`npm install` generates the client. After schema changes, run `npm run db:generate`
+and `npm run db:validate`. The generated client is ignored by version control.
+The CLI reads `DATABASE_URL` through [`prisma.config.ts`](prisma.config.ts).
+Client generation does not require a database connection.
+
+A scoped override updates Prisma 7.10.1's Effect dependency to 3.22.1 to address
+GHSA-7589-6fvf-x4pw. Recheck the override when updating Prisma.
+
+The downgrade replaces local Prisma 8 tooling only; it does not migrate or reset
+an existing database. Before applying Prisma 7 migrations to an existing database,
+compare its schema and baseline its migration history. Prisma 8 migration history
+is not a Prisma 7 migration history.
+
+Better Auth uses the Prisma adapter and the same `User` model as posts. Prisma
+also manages `Account`, `Session`, and `Verification`. All models use serial
+integer IDs, and posts reference the shared user table.
+
+Prisma model names remain PascalCase, with explicit `@@map` declarations for
+the lowercase `user`, `post`, `account`, `session`, and `verification` tables.
+The initial migration creates these tables, indexes, and foreign keys directly
+with their final names. A subsequent migration adds `ratelimit` for persistent
+authentication rate limits. Apply both before using registration.
+
+Before running migrations or Prisma Studio, create a local `.dev.vars` file in
+the project root and set `DATABASE_URL` to your development database connection
+string. Both commands explicitly load this file; a shell variable alone does not
+replace the file requirement. Keep it uncommitted and never use production
+credentials for local migration development.
+
+Use `npm run db:migrate` for all schema changes; `npm run auth:migrate` is an alias
+for the same Prisma workflow. Do not run `npx auth migrate`. The CLI's direct
+`DATABASE_URL` must target the same database and schema as the application's
+Hyperdrive connection (including its local development override).
+
+The initial migration creates no user accounts or login credentials. Once applied
+to a database, keep it unchanged and add subsequent migrations for schema changes.
+
 ## Authentication configuration
 
-The auth module requires `DATABASE_URL`. Set `BETTER_AUTH_URL` to the public
-HTTPS URL in production (`NODE_ENV=production`); localhost URLs and URLs with
-embedded credentials are rejected. Outside production, an unset URL defaults to
-`http://localhost:5173`. Set an explicit localhost URL to use another local port.
-HTTP is allowed only for localhost hosts outside production.
+Auth and Prisma use the `HYPERDRIVE` binding configured in
+[`wrangler.jsonc`](wrangler.jsonc). `DATABASE_URL` is only used by the Prisma CLI.
+For local development, set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`
+in your shell to your development PostgreSQL connection string before running
+`npm run dev`; do not commit connection credentials.
 
-Database connection acquisition times out after five seconds. Idle pool errors
+Disable query caching on this Hyperdrive configuration before using auth:
+cached session, user-count, or permission reads can be stale even after writes.
+This is a Hyperdrive service setting, not a Worker response-cache setting.
+Use `wrangler hyperdrive update <configuration-id> --caching-disabled` or the
+Cloudflare dashboard. The local binding alone does not prove caching is disabled.
+
+Set the Worker secret `BETTER_AUTH_SECRET` to a strong random value of at least
+32 characters. Set server-only `BETTER_AUTH_URL` to the public
+HTTPS URL in production; localhost URLs and URLs with embedded credentials are
+rejected. Auth uses the runtime Worker binding `AUTH_ENV`, not `NODE_ENV`, which
+can be baked into a production bundle even when Wrangler runs it locally.
+Only `AUTH_ENV=development` permits HTTP localhost. Missing or other values keep
+production validation enabled. Never set `AUTH_ENV=development` on a deployment.
+
+For a local Wrangler session on port 8787, run:
+
+```bash
+npx wrangler dev --var AUTH_ENV:development --var BETTER_AUTH_URL:http://localhost:8787
+```
+
+For `npm run dev`, set the same local Worker variables with
+`BETTER_AUTH_URL=http://localhost:5173`. With `AUTH_ENV=development`, an unset URL
+defaults to that port. These settings do not supply the database connection or
+auth secret; configure those locally as described above. Rebuild after changing
+the auth code if Wrangler is serving an existing Vite build.
+
+The configured compatibility date and `nodejs_compat` expose Worker secrets and
+text variables through `process.env`; production does not read local environment
+files. Configure secrets through Wrangler or the Cloudflare dashboard.
+
+The admin request creates its own Prisma client and disconnects it in `finally`, including
+failed and denied requests. Database connection acquisition times out after five seconds. Idle pool errors
 are logged without connection details; query failures still propagate to callers.
-The auth API handler and sign-in methods still need to be wired up.
+The auth API handler exposes signup, verification, and verification-email resend.
+A general sign-in UI and password-reset flow are not implemented yet.
+
+Set server-only `ALLOWED_EMAIL_LOGIN` to the admin's email. Missing or malformed
+values deny access. Emails are trimmed and compared case-insensitively; aliases
+are not treated as the same address. Better Auth hooks allow only this email to
+create a user or session, reject registration if any Better Auth user exists,
+and prevent email changes outside the allowlist. Keep the auth schema's unique
+email constraint: concurrent registrations rely on it to prevent duplicates.
+This restriction applies to the shared Prisma `User` model.
+
+The `/admin` route shows an account-creation form when no users exist. Better Auth
+stores the password hash and credential account through Prisma, then requests a
+verification email. No session is created until email verification succeeds.
+Verification links expire after 30 minutes and return to `/admin` with a session.
+While an account is unverified, `/admin` offers a resend form, including after a
+delivery failure or expired link. After verification, unauthorized visitors get
+the site's 404 page. Admin access and session creation both require the allowed
+email and verified status. Responses are private and not cacheable.
+
+Configure server-only `RESEND_API_KEY` and `RESEND_FROM_EMAIL` (an address on a
+Resend-verified sending domain). Keep these in local Worker configuration or
+Cloudflare secrets; never commit the API key. Email contains a plain-text
+verification link, and provider errors are not exposed to the client. Delivery
+is awaited; a delivery failure leaves a pending account that can request another
+link. The signup response indicates registration, not guaranteed email delivery.
+
+Only follow a verification email for a registration you personally initiated.
+Resend's test sender can have recipient restrictions; use a verified domain for
+deployment. No live email is sent by the automated tests.
+
+The setup form checks password confirmation in the browser and includes a hidden
+`website` field with neutral markup names. It is excluded from keyboard navigation
+and assistive technology. The server rejects a filled or missing field, checks
+the name and matching 8–128 character passwords, and enforces the email allowlist.
+
+Hidden fields only catch some automated submissions; neutral names do not make
+them bot-proof. Database-backed limits allow three signup or resend requests per
+minute per client IP, with Cloudflare's `cf-connecting-ip` header supplying the
+production client identity. Local tests supply a synthetic IP. The auth handler
+retains Better Auth's origin/CSRF checks and restricts exposed endpoints.
 
 # Building For Production
 
@@ -57,14 +171,11 @@ npm run build
 
 This project uses [Tailwind CSS](https://tailwindcss.com/) for styling.
 
-### Removing Tailwind CSS
+## Tests
 
-If you prefer not to use Tailwind CSS:
-
-1. Remove the demo pages in `src/routes/demo/`
-2. Replace the Tailwind import in `src/styles.css` with your own styles
-3. Remove `tailwindcss()` from the plugins array in `vite.config.ts`
-4. Remove `@tailwindcss/vite` and `tailwindcss` from `package.json`
+Run the full test suite with `npm test`. Tests are grouped by feature under `tests/`, with
+`tests/index.ts` as the entrypoint. Import new test files there to include them
+in the suite. Auth tests use isolated SQLite databases and mocked email delivery.
 
 ## Linting & Formatting
 
@@ -76,166 +187,36 @@ npm run format
 npm run check
 ```
 
-## Deploy to Cloudflare Workers
+## Production hosting and deployment
 
-This project uses the Cloudflare Vite plugin (configured in `vite.config.ts`) and `wrangler.jsonc`:
+Production targets **Cloudflare Workers**, using the Cloudflare Vite plugin and
+Wrangler. The Worker serves the TanStack Start application, including server
+rendering and API routes, alongside the built static assets. This repository is
+configured for Workers deployment, not Cloudflare Pages.
 
-1. Install Wrangler: `npm install -g wrangler`
-2. Authenticate: `wrangler login`
-3. Deploy: `npx wrangler deploy`
+The deployment configuration is [wrangler.jsonc](wrangler.jsonc). Its configured
+service binding is `HYPERDRIVE`, which connects the Worker to PostgreSQL.
 
-For production env vars, run `wrangler secret put MY_VAR` for each secret listed in `.env.example`. Public (non-secret) vars go in `wrangler.jsonc` under `vars`.
+1. Authenticate with `npx wrangler login` using the project's installed Wrangler.
+2. Configure the production authentication variables and secrets described above.
+   Use `npx wrangler secret put <NAME>` for secrets and Worker text variables for
+   non-secret settings. Keep the production auth URL HTTPS and never enable the
+   development auth mode on a deployment.
+3. Run `npm run deploy`. This builds the application before Wrangler deploys it.
 
-KV, D1, R2, and Durable Object bindings are configured in `wrangler.jsonc` — see https://developers.cloudflare.com/workers/wrangler/configuration/.
+Apply the required database migrations and disable Hyperdrive query caching before
+using authentication. Deployment does not run migrations or configure secrets.
 
-## Routing
+## Code map
 
-This project uses [TanStack Router](https://tanstack.com/router) with file-based routing. Routes are managed as files in `src/routes`.
+- [src/routes/](src/routes/) contains file-based pages and the authentication API.
+  [__root.tsx](src/routes/__root.tsx) owns the shared page shell and fallback metadata.
+- [src/components/](src/components/) contains shared presentation components,
+  including project cards, section dividers, and policy-page layout.
+- [src/lib/](src/lib/) contains authentication rules and other testable application logic.
+- [src/prisma/](src/prisma/) contains the database schema, migrations, and client factory.
+- [src/styles.css](src/styles.css) contains shared styles and responsive layouts.
+- [tests/](tests/) mirrors feature areas; register new tests in [tests/index.ts](tests/index.ts).
 
-### Adding A Route
-
-To add a new route to your application just add a new file in the `./src/routes` directory.
-
-TanStack will automatically generate the content of the route file for you.
-
-Now that you have two routes you can use a `Link` component to navigate between them.
-
-### Adding Links
-
-To use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.
-
-```tsx
-import { Link } from '@tanstack/react-router'
-```
-
-Then anywhere in your JSX you can use it like so:
-
-```tsx
-<Link to="/about">About</Link>
-```
-
-This will create a link that will navigate to the `/about` route.
-
-More information on the `Link` component can be found in the [Link documentation](https://tanstack.com/router/v1/docs/framework/react/api/router/linkComponent).
-
-### Using A Layout
-
-In the File Based Routing setup the layout is located in `src/routes/__root.tsx`. Anything you add to the root route will appear in all the routes. The route content will appear in the JSX where you render `{children}` in the `shellComponent`.
-
-Here is an example layout that includes a header:
-
-```tsx
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
-
-export const Route = createRootRoute({
-  head: () => ({
-    meta: [
-      { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'My App' },
-    ],
-  }),
-  shellComponent: ({ children }) => (
-    <html lang="en">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        <header>
-          <nav>
-            <Link to="/">Home</Link>
-            <Link to="/about">About</Link>
-          </nav>
-        </header>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  ),
-})
-```
-
-More information on layouts can be found in the [Layouts documentation](https://tanstack.com/router/latest/docs/framework/react/guide/routing-concepts#layouts).
-
-## Server Functions
-
-TanStack Start provides server functions that allow you to write server-side code that seamlessly integrates with your client components.
-
-```tsx
-import { createServerFn } from '@tanstack/react-start'
-
-const getServerTime = createServerFn({
-  method: 'GET',
-}).handler(async () => {
-  return new Date().toISOString()
-})
-
-// Use in a component
-function MyComponent() {
-  const [time, setTime] = useState('')
-
-  useEffect(() => {
-    getServerTime().then(setTime)
-  }, [])
-
-  return <div>Server time: {time}</div>
-}
-```
-
-## API Routes
-
-You can create API routes by using the `server` property in your route definitions:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-import { json } from '@tanstack/react-start'
-
-export const Route = createFileRoute('/api/hello')({
-  server: {
-    handlers: {
-      GET: () => json({ message: 'Hello, World!' }),
-    },
-  },
-})
-```
-
-## Data Fetching
-
-There are multiple ways to fetch data in your application. You can use TanStack Query to fetch data from a server. But you can also use the `loader` functionality built into TanStack Router to load the data for a route before it's rendered.
-
-For example:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-
-export const Route = createFileRoute('/people')({
-  loader: async () => {
-    const response = await fetch('https://swapi.dev/api/people')
-    return response.json()
-  },
-  component: PeopleComponent,
-})
-
-function PeopleComponent() {
-  const data = Route.useLoaderData()
-  return (
-    <ul>
-      {data.results.map((person) => (
-        <li key={person.name}>{person.name}</li>
-      ))}
-    </ul>
-  )
-}
-```
-
-Loaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).
-
-# Demo files
-
-Files prefixed with `demo` can be safely deleted. They are there to provide a starting point for you to play around with the features you've installed.
-
-# Learn More
-
-You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
-
-For TanStack Start specific documentation, visit [TanStack Start](https://tanstack.com/start).
+For framework details, see the [TanStack Start documentation](https://tanstack.com/start)
+and [TanStack Router documentation](https://tanstack.com/router/latest/docs/framework/react/overview).

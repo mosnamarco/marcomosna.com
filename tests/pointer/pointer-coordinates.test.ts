@@ -3,9 +3,9 @@ import { test } from 'node:test'
 import {
   clearPointerCoordinates,
   setPointerCoordinates,
-} from './pointer-coordinates.ts'
+} from '../../src/lib/pointer-coordinates.ts'
 
-test('pointer coordinates are written as viewport pixels and removed on cleanup', () => {
+test('Pointer tracking: store viewport coordinates and remove them on cleanup', () => {
   const properties = new Map<string, string>()
   const style = {
     setProperty: (name: string, value: string) => properties.set(name, value),
@@ -33,7 +33,7 @@ test('pointer coordinates are written as viewport pixels and removed on cleanup'
   assert.deepEqual([...properties], [])
 })
 
-test('touch pointer events do not change the focus coordinates', () => {
+test('Pointer tracking: ignore touch events', () => {
   const properties = new Map<string, string>()
   const style = {
     setProperty: (name: string, value: string) => properties.set(name, value),

@@ -1,3 +1,4 @@
 package-lock.json
+src/prisma/generated/
 pnpm-lock.yaml
 yarn.lock

@@ -1,12 +1,13 @@
 {
   "name": "marcomosnacom",
-  "version": "0.1.1",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "imports": {
     "#/*": "./src/*"
   },
   "scripts": {
+    "test": "node --test tests/index.ts",
     "dev": "vite dev",
     "generate-routes": "vite build",
     "build": "vite build",
@@ -15,61 +16,65 @@
     "format": "prettier --write . && eslint --fix",
     "check": "prettier --check .",
     "deploy": "npm run build && wrangler deploy",
-    "postinstall": "prisma skills sync || exit 0",
-    "contract:emit": "prisma contract emit"
+    "postinstall": "prisma generate",
+    "auth:migrate": "npm run db:migrate",
+    "db:generate": "prisma generate",
+    "db:migrate": "node --env-file=.dev.vars ./node_modules/prisma/build/index.js migrate dev",
+    "db:validate": "prisma validate",
+    "db:studio": "node --env-file=.dev.vars ./node_modules/prisma/build/index.js studio"
   },
   "dependencies": {
-    "@prisma/orm-postgres": "^8.0.0-rc.25",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/react-devtools": "0.10.15",
     "@tanstack/react-router": "1.170.46",
     "@tanstack/react-router-devtools": "1.167.4",
     "@tanstack/react-start": "1.170.0",
-    "better-auth": "^1.7.29",
-    "dotenv": "^18.0.10",
+    "better-auth": "1.7.29",
+    "dotenv": "18.0.10",
     "motion": "^14.14.0",
-    "pg": "^8.23.1",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "react-router-dom": "^7.18.7",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "resend": "6.41.0",
     "tailwindcss": "^4.1.18"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.26.0",
-    "@prisma/cli-engine": "^0.10.4",
-    "@tailwindcss/typography": "^0.5.16",
+    "@cloudflare/vite-plugin": "1.70.2",
     "@tanstack/devtools-vite": "0.8.7",
     "@tanstack/eslint-config": "0.5.0",
     "@types/node": "^22.10.2",
-    "@types/pg": "^8.23.1",
+    "@types/pg": "8.23.1",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
-    "@vitejs/plugin-react": "^6.0.1",
+    "@vitejs/plugin-react": "6.3.0",
     "eslint": "^10.16.0",
     "prettier": "^3.8.1",
-    "prisma": "^8.0.0-rc.36",
-    "typescript": "^6.0.2",
-    "vite": "^8.0.0",
-    "wrangler": "^4.70.0"
+    "prisma": "7.10.1",
+    "typescript": "6.0.3",
+    "vite": "8.4.0",
+    "wrangler": "4.169.1"
   },
   "engines": {
     "node": ">=22.13.0",
     "npm": ">=11.19.0"
   },
   "overrides": {
+    "@prisma/config@7.10.1": {
+      "effect": "3.22.1"
+    },
     "cloudflare@5.2.0": {
       "formdata-node": "6.0.3"
-    },
-    "@tailwindcss/typography": {
-      "postcss-selector-parser": "6.1.5"
     }
   },
   "allowScripts": {
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true,
     "fsevents@2.3.3": true,
     "workerd@1.20261123.1": true,
     "workerd@1.20261127.1": true,
     "esbuild@0.28.2": true,
-    "prisma@8.0.0-rc.36": true,
-    "@prisma/orm-postgres": true
+    "@prisma/client@7.10.1": true
   }
 }

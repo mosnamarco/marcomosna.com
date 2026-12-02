@@ -1,4 +1,4 @@
-# Copy this file to `.env` and replace the placeholder with your real connection string.
+# Copy this file to `.dev.vars` for local development and fill in your own values.
 # Connection string for PostgreSQL.
 # Requires PostgreSQL >= 15.
 
@@ -7,3 +7,11 @@ DATABASE_URL="postgresql://user:password@localhost:5432/mydb"
 BETTER_AUTH_SECRET=
 # Use your public HTTPS URL in production.
 BETTER_AUTH_URL=http://localhost:5173
+AUTH_ENV=development
+
+# Email sending provider
+RESEND_API_KEY=
+RESEND_FROM_EMAIL=Admin <admin@example.com>
+
+# Admin panel config
+ALLOWED_EMAIL_LOGIN=owner@example.com

@@ -1,6 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
 @import 'tailwindcss';
-@plugin "@tailwindcss/typography";
 
 @theme {
   --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
@@ -28,6 +27,10 @@ body,
 
 body {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   background-color: #fff;
   color: #000;
@@ -36,6 +39,11 @@ body {
   isolation: isolate;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+body > footer {
+  margin-top: auto;
+  flex-shrink: 0;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -870,6 +878,8 @@ a.project-link:focus-visible {
 
 .contact-section input:focus-visible,
 .contact-section textarea:focus-visible,
+.inquiry-form input:focus-visible,
+.inquiry-form button:focus-visible,
 .contact-section a:focus-visible {
   outline: 2px solid #212121;
   outline-offset: 4px;
@@ -947,6 +957,56 @@ a.project-link:focus-visible {
 
 .policy-page p {
   margin-block: 0 16px;
+}
+
+.admin-setup {
+  width: min(420px, calc(100% - 48px));
+  padding-block: 40px 64px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.admin-setup h1 {
+  margin-block: 0 8px;
+  font-size: clamp(26px, 5vw, 32px);
+  text-align: center;
+}
+
+.admin-setup > p,
+.admin-setup #setup-status {
+  text-align: center;
+}
+
+.admin-setup .inquiry-form {
+  font-size: 14px;
+}
+
+.admin-setup legend {
+  font-size: 16px;
+}
+
+.admin-setup fieldset {
+  margin-bottom: 12px;
+}
+
+.admin-setup input {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  font-size: 16px;
+}
+
+.admin-setup button {
+  align-self: center;
+  margin-bottom: 12px;
+}
+
+.profile-extra {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
 }
 
 .policy-updated {

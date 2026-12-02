@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { getAuthBaseURL } from './auth-url.ts'
+import { getAuthBaseURL } from '../../src/lib/auth-url.ts'
 
-test('development defaults to localhost and accepts configured local ports', () => {
+test('Auth URL in development: default to localhost and accept configured local ports', () => {
   assert.equal(getAuthBaseURL(undefined, false), 'http://localhost:5173/')
+  assert.equal(
+    getAuthBaseURL('http://localhost:8787', false),
+    'http://localhost:8787/',
+  )
   for (const host of ['localhost', '127.0.0.1', '[::1]', 'app.localhost']) {
     assert.equal(
       getAuthBaseURL(`http://${host}:5173`, false),
@@ -12,7 +16,7 @@ test('development defaults to localhost and accepts configured local ports', () 
   }
 })
 
-test('production requires a configured HTTPS URL outside localhost', () => {
+test('Auth URL in production: require HTTPS and reject localhost', () => {
   assert.equal(
     getAuthBaseURL(' https://example.com ', true),
     'https://example.com/',
@@ -21,6 +25,7 @@ test('production requires a configured HTTPS URL outside localhost', () => {
     undefined,
     ' ',
     'http://example.com',
+    'http://localhost:8787',
     'https://localhost',
     'https://localhost.',
     'https://app.localhost',
@@ -31,7 +36,7 @@ test('production requires a configured HTTPS URL outside localhost', () => {
   }
 })
 
-test('invalid URLs, remote HTTP, and credentials are rejected without disclosure', () => {
+test('Auth URL validation: reject malformed URLs, remote HTTP, and embedded credentials', () => {
   for (const value of [
     'invalid',
     '/relative',
