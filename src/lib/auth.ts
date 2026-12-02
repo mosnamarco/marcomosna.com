@@ -4,16 +4,25 @@ import { prismaAdapter } from 'better-auth/adapters/prisma'
 import type { PrismaClient } from '../prisma/generated/client'
 import { getAuthBaseURL } from './auth-url'
 import { createAdminRegistrationOptions } from './admin-registration'
-import { createVerificationEmailSender } from './verification-email'
+import { createLoginEmailSender } from './verification-email'
+import { claimRecoveryRequest } from './admin-recovery'
 
 export function createAuth(database: PrismaClient) {
   return betterAuth({
     ...createAdminRegistrationOptions(
       process.env.ALLOWED_EMAIL_LOGIN,
-      createVerificationEmailSender(
+      createLoginEmailSender(
         process.env.RESEND_API_KEY,
         process.env.RESEND_FROM_EMAIL,
       ),
+      (email) =>
+        claimRecoveryRequest(
+          (run) =>
+            database.$transaction((tx) =>
+              run((query, ...values) => tx.$queryRawUnsafe(query, ...values)),
+            ),
+          email,
+        ),
     ),
     database: prismaAdapter(database, {
       provider: 'postgresql',

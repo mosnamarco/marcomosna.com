@@ -59,8 +59,9 @@ integer IDs, and posts reference the shared user table.
 Prisma model names remain PascalCase, with explicit `@@map` declarations for
 the lowercase `user`, `post`, `account`, `session`, and `verification` tables.
 The initial migration creates these tables, indexes, and foreign keys directly
-with their final names. A subsequent migration adds `ratelimit` for persistent
-authentication rate limits. Apply both before using registration.
+with their final names. Subsequent migrations add `ratelimit` for persistent
+per-IP authentication limits and `loginratelimit` for account-wide email limits.
+Apply all migrations before using authentication.
 
 Before running migrations or Prisma Studio, create a local `.dev.vars` file in
 the project root and set `DATABASE_URL` to your development database connection
@@ -117,8 +118,12 @@ files. Configure secrets through Wrangler or the Cloudflare dashboard.
 The admin request creates its own Prisma client and disconnects it in `finally`, including
 failed and denied requests. Database connection acquisition times out after five seconds. Idle pool errors
 are logged without connection details; query failures still propagate to callers.
-The auth API handler exposes signup, verification, and verification-email resend.
-A general sign-in UI and password-reset flow are not implemented yet.
+The auth API handler exposes only login-link requests and verification.
+Opening an emailed link displays a confirmation button; only a same-origin POST
+consumes the token, so email scanners fetching the link do not use it up.
+The admin page uses `Referrer-Policy: strict-origin` so native confirmation forms
+preserve their origin while keeping the URL path and login token out of referrers.
+Password signup, password login, and the old verification endpoints are disabled.
 
 Set server-only `ALLOWED_EMAIL_LOGIN` to the admin's email. Missing or malformed
 values deny access. Emails are trimmed and compared case-insensitively; aliases
@@ -128,36 +133,63 @@ and prevent email changes outside the allowlist. Keep the auth schema's unique
 email constraint: concurrent registrations rely on it to prevent duplicates.
 This restriction applies to the shared Prisma `User` model.
 
-The `/admin` route shows an account-creation form when no users exist. Better Auth
-stores the password hash and credential account through Prisma, then requests a
-verification email. No session is created until email verification succeeds.
-Verification links expire after 30 minutes and return to `/admin` with a session.
-While an account is unverified, `/admin` offers a resend form, including after a
-delivery failure or expired link. After verification, unauthorized visitors get
-the site's 404 page. Admin access and session creation both require the allowed
-email and verified status. Responses are private and not cacheable.
+Signed-out visitors to `/admin` see “Send login link”, with no email or password
+fields. The browser sends an empty JSON object; the server chooses the configured
+admin address. New links are single-use, stored hashed, and expire in 15 minutes.
+Confirming a valid link creates the first admin account if no users exist, or signs
+in the existing allowed account. Account creation happens only after email ownership
+is proven. Existing password hashes are not used for login; no schema migration is
+required. Open each link in the browser you want to sign in to and confirm login.
+Requesting a new link does not invalidate earlier unexpired links. Each browser
+gets its own seven-day session; visiting admin does not extend that session.
+
+Email requests share these account-wide limits across browsers and IP addresses:
+
+- One request per minute.
+- Five requests per hour.
+- Ten requests per day.
+
+Hourly and daily counters use fixed windows starting with their first accepted
+request, rather than rolling lookbacks or calendar boundaries. The minute cooldown
+still applies across window boundaries. A transaction updates all three counters
+in the dedicated `loginratelimit` table; rejected requests roll back every counter and
+do not extend the wait. Failed email delivery consumes the accepted allowance to
+prevent repeated provider calls. HTTP 429 responses include `Retry-After` seconds,
+and the page shows the local time when another request is allowed. The button
+remains available for later requests without reloading.
+
+Apply the `20261203000000_login_rate_limit` migration before deploying this version.
+It copies existing account-wide counters into `loginratelimit`, isolating them from
+Better Auth's short-window cleanup of `ratelimit`. Keep older app instances from
+serving login requests during migration and deployment so their writes cannot be
+lost after the copy. No configuration change is needed. Already-issued links
+retain their original expiry; the 15-minute expiry applies to newly issued links.
+For an unverified account, Better Auth removes previously unproven credentials.
+Admin access requires the allowed email and verified status. Responses are private
+and not cacheable.
 
 Configure server-only `RESEND_API_KEY` and `RESEND_FROM_EMAIL` (an address on a
 Resend-verified sending domain). Keep these in local Worker configuration or
 Cloudflare secrets; never commit the API key. Email contains a plain-text
-verification link, and provider errors are not exposed to the client. Delivery
-is awaited; a delivery failure leaves a pending account that can request another
-link. The signup response indicates registration, not guaranteed email delivery.
+login link, and provider errors are not exposed to the client. Delivery is awaited;
+a failure does not create an account. Successful provider acceptance does not
+guarantee inbox delivery.
 
-Only follow a verification email for a registration you personally initiated.
+Only follow a login email you personally requested.
 Resend's test sender can have recipient restrictions; use a verified domain for
 deployment. No live email is sent by the automated tests.
 
-The setup form checks password confirmation in the browser and includes a hidden
-`website` field with neutral markup names. It is excluded from keyboard navigation
-and assistive technology. The server rejects a filled or missing field, checks
-the name and matching 8–128 character passwords, and enforces the email allowlist.
+Database-backed per-IP limits allow five login-link attempts per 60 seconds,
+supplementing the account limits, with Cloudflare's
+`cf-connecting-ip` header supplying the production client identity. Local tests
+supply a synthetic IP. Login requests require the configured site's origin, and
+the auth handler retains Better Auth's origin/CSRF checks. Per-IP throttling returns
+`X-Retry-After`, which the page also supports. Production must remain behind
+Cloudflare so this client-IP header is trusted.
 
-Hidden fields only catch some automated submissions; neutral names do not make
-them bot-proof. Database-backed limits allow three signup or resend requests per
-minute per client IP, with Cloudflare's `cf-connecting-ip` header supplying the
-production client identity. Local tests supply a synthetic IP. The auth handler
-retains Better Auth's origin/CSRF checks and restricts exposed endpoints.
+Because sending a link is public, an attacker can still exhaust the account's
+allowance. These limits bound email volume; they cannot prove who requested an
+email. If this becomes a problem, add a bot challenge before sending links.
 
 # Building For Production
 

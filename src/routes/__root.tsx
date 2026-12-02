@@ -5,10 +5,12 @@ import DecorativeBackdrop from '../components/DecorativeBackdrop'
 import Footer from '../components/Footer'
 import Header from '../components/Header'
 import NotFound from '../components/NotFound'
+import { securityHeaders } from '../lib/security-headers'
 
 import appCss from '../styles.css?url'
 
 export const Route = createRootRoute({
+  headers: () => securityHeaders,
   head: () => ({
     meta: [
       {

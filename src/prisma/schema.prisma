@@ -92,3 +92,12 @@ model RateLimit {
 
   @@map("ratelimit")
 }
+
+model LoginRateLimit {
+  id          Int    @id @default(autoincrement())
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("loginratelimit")
+}

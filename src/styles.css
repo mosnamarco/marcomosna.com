@@ -14,8 +14,7 @@
 }
 
 html,
-body,
-#app {
+body {
   min-height: 100%;
 }
 
@@ -973,7 +972,7 @@ a.project-link:focus-visible {
 }
 
 .admin-setup > p,
-.admin-setup #setup-status {
+.admin-setup #login-status {
   text-align: center;
 }
 
@@ -981,32 +980,9 @@ a.project-link:focus-visible {
   font-size: 14px;
 }
 
-.admin-setup legend {
-  font-size: 16px;
-}
-
-.admin-setup fieldset {
-  margin-bottom: 12px;
-}
-
-.admin-setup input {
-  margin-bottom: 14px;
-  padding: 10px 12px;
-  font-size: 16px;
-}
-
 .admin-setup button {
   align-self: center;
   margin-bottom: 12px;
-}
-
-.profile-extra {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  pointer-events: none;
 }
 
 .policy-updated {

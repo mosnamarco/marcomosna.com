@@ -14,16 +14,13 @@ export function isAllowedAdminEmail(email: unknown, allowedEmail: unknown) {
 }
 
 export function getAdminPageState(
-  userCount: number,
   sessionEmail: unknown,
   allowedEmail: unknown,
   sessionVerified = false,
-  hasUnverifiedUser = false,
 ) {
-  if (userCount === 0) return 'setup'
   if (sessionVerified && isAllowedAdminEmail(sessionEmail, allowedEmail))
     return 'admin'
-  return hasUnverifiedUser ? 'verify' : 'denied'
+  return 'login'
 }
 
 export function createAdminAuthHooks(allowedEmail: string | undefined) {

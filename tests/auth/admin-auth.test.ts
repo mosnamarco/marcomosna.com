@@ -11,25 +11,16 @@ import {
 
 const allowed = 'owner@example.com'
 
-test('Authorization: allow setup only before the first user and require an allowed session afterward', () => {
-  assert.equal(getAdminPageState(0, undefined, allowed), 'setup')
-  for (const count of [1, 2]) {
-    assert.equal(getAdminPageState(count, undefined, allowed), 'denied')
-    assert.equal(
-      getAdminPageState(count, 'other@example.com', allowed),
-      'denied',
-    )
-    assert.equal(getAdminPageState(count, allowed, undefined), 'denied')
-    assert.equal(
-      getAdminPageState(count, ' Owner@Example.com ', allowed, true),
-      'admin',
-    )
-  }
+test('Authorization: require a verified, allowed session', () => {
+  assert.equal(getAdminPageState(undefined, allowed), 'login')
+  assert.equal(getAdminPageState('other@example.com', allowed, true), 'login')
+  assert.equal(getAdminPageState(allowed, undefined, true), 'login')
+  assert.equal(getAdminPageState(' Owner@Example.com ', allowed, true), 'admin')
 })
 
 test('Authorization: deny unverified sessions and show verification for pending accounts', async () => {
-  assert.equal(getAdminPageState(1, allowed, allowed, false), 'denied')
-  assert.equal(getAdminPageState(1, undefined, allowed, false, true), 'verify')
+  assert.equal(getAdminPageState(allowed, allowed, false), 'login')
+  assert.equal(getAdminPageState(undefined, allowed, false), 'login')
   const unverified = context()
   unverified!.context.internalAdapter.findUserById = async () => ({
     ...user,

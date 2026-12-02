@@ -10,7 +10,6 @@ export function createDatabasePool(connectionString: string | undefined) {
     max: 5,
   })
   pool.on('error', () => {
-    // Driver errors can include credentials; never log the original error.
     console.error('Database idle connection failed.')
   })
   return pool

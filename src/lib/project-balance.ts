@@ -34,7 +34,7 @@ export function updateBalance(
   return next
 }
 
-export const recommendations = [
+const recommendations = [
   {
     matches: ({ timeline }: ProjectBalance) => timeline <= 30,
     title: 'Focus on the launch.',

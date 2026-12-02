@@ -1,73 +1,80 @@
 import type { BetterAuthOptions } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
+import { magicLink } from 'better-auth/plugins/magic-link'
 import { createAdminAuthHooks, isAllowedAdminEmail } from './admin-auth.ts'
+import { securityHeaders } from './security-headers.ts'
 
-export type VerificationSender = NonNullable<
-  NonNullable<BetterAuthOptions['emailVerification']>['sendVerificationEmail']
->
+const authHeaders = {
+  ...securityHeaders,
+  'Cache-Control': 'no-store',
+  'Referrer-Policy': 'no-referrer',
+}
 
 export function createAdminRegistrationOptions(
   allowedEmail: string | undefined,
-  sendVerificationEmail: VerificationSender,
+  sendLoginEmail: (data: { email: string; url: string }) => Promise<void>,
+  claimRecovery: (email: string) => Promise<number>,
 ) {
   return {
-    emailAndPassword: {
-      enabled: true,
-      requireEmailVerification: true,
-      autoSignIn: false,
-    },
-    emailVerification: {
-      sendOnSignUp: true,
-      autoSignInAfterVerification: true,
-      expiresIn: 1800,
-      sendVerificationEmail,
-    },
+    plugins: [
+      magicLink({
+        disableSignUp: false,
+        expiresIn: 900,
+        rateLimit: { window: 60, max: 5 },
+        storeToken: 'hashed',
+        sendMagicLink: sendLoginEmail,
+      }),
+    ],
+    emailAndPassword: { enabled: false },
     databaseHooks: createAdminAuthHooks(allowedEmail),
     rateLimit: {
       enabled: true,
       storage: 'database',
       window: 60,
       max: 20,
-      customRules: {
-        '/sign-up/email': { window: 60, max: 3 },
-        '/send-verification-email': { window: 60, max: 3 },
-      },
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (
-          ctx.path !== '/sign-up/email' &&
-          ctx.path !== '/send-verification-email'
-        )
-          return
-        const body = ctx.body
-        if (
-          !body ||
-          body.website !== '' ||
-          !isAllowedAdminEmail(body.email, allowedEmail)
-        ) {
-          throw new APIError('BAD_REQUEST', {
-            message: 'Unable to process this registration.',
-          })
-        }
-        body.email = body.email.trim().toLowerCase()
-        body.callbackURL = '/admin'
-        if (ctx.path === '/sign-up/email') {
+        if (ctx.path === '/sign-in/magic-link') {
           if (
-            typeof body.name !== 'string' ||
-            !body.name.trim() ||
-            body.name.trim().length > 100 ||
-            typeof body.password !== 'string' ||
-            body.password.length < 8 ||
-            body.password.length > 128 ||
-            body.confirmPassword !== body.password
-          ) {
+            ctx.headers?.get('origin') !== new URL(ctx.context.baseURL).origin
+          )
+            throw new APIError('FORBIDDEN', { message: 'Invalid origin.' })
+          const email = allowedEmail?.trim().toLowerCase()
+          if (!email || !isAllowedAdminEmail(email, allowedEmail))
             throw new APIError('BAD_REQUEST', {
-              message:
-                'Check your name and matching passwords (8–128 characters).',
+              message: 'Email login is unavailable.',
             })
+          const account =
+            await ctx.context.internalAdapter.findUserByEmail(email)
+          if (
+            !account &&
+            (await ctx.context.internalAdapter.countTotalUsers()) > 0
+          )
+            throw new APIError('BAD_REQUEST', {
+              message: 'Email login is unavailable.',
+            })
+          const retryAfter = await claimRecovery(email)
+          if (retryAfter) {
+            throw new APIError(
+              'TOO_MANY_REQUESTS',
+              {
+                message:
+                  'Too many login-link requests. Please wait before trying again.',
+              },
+              { 'Retry-After': String(retryAfter) },
+            )
           }
-          body.name = body.name.trim()
+          return {
+            context: {
+              body: {
+                email,
+                name: 'Admin',
+                callbackURL: '/admin',
+                errorCallbackURL: '/admin',
+              },
+            },
+          }
         }
       }),
     },
@@ -80,30 +87,55 @@ export async function handleAdminAuthRequest(
   request: Request,
   handler: (request: Request) => Promise<Response>,
 ) {
-  const path = new URL(request.url).pathname
+  const url = new URL(request.url)
+  const path = url.pathname
+  const verification = path === '/api/auth/magic-link/verify'
   const allowed =
     request.method === 'GET'
-      ? path === '/api/auth/verify-email'
+      ? verification
       : request.method === 'POST' &&
-        [
-          '/api/auth/sign-up/email',
-          '/api/auth/send-verification-email',
-        ].includes(path)
-  if (!allowed) return new Response(null, { status: 404 })
+        (verification || path === '/api/auth/sign-in/magic-link')
+  if (!allowed) return new Response(null, { status: 404, headers: authHeaders })
+  if (verification) {
+    const token = url.searchParams.get('token')
+    const headers = authHeaders
+    if (!token || token.length > 512)
+      return new Response(null, {
+        status: 303,
+        headers: { ...headers, Location: '/admin?error=invalid_token' },
+      })
+    if (request.method === 'GET')
+      return new Response(null, {
+        status: 303,
+        headers: {
+          ...headers,
+          Location: `/admin?${new URLSearchParams({ token })}`,
+        },
+      })
+    if (request.headers.get('origin') !== url.origin)
+      return new Response(null, { status: 403, headers })
+    // Only an explicit same-origin POST may consume the emailed token.
+    url.search = new URLSearchParams({
+      token,
+      callbackURL: '/admin',
+      errorCallbackURL: '/admin',
+    }).toString()
+    request = new Request(url, { headers: request.headers })
+  }
   try {
     const response = await handler(request)
-    response.headers.set('Cache-Control', 'no-store')
-    response.headers.set('Referrer-Policy', 'no-referrer')
+    for (const [name, value] of Object.entries(authHeaders))
+      response.headers.set(name, value)
     if (response.status >= 500)
       return Response.json(
         { message: 'Unable to complete the request. Please try again.' },
-        { status: 503, headers: { 'Cache-Control': 'no-store' } },
+        { status: 503, headers: authHeaders },
       )
     return response
   } catch {
     return Response.json(
       { message: 'Unable to complete the request. Please try again.' },
-      { status: 503, headers: { 'Cache-Control': 'no-store' } },
+      { status: 503, headers: authHeaders },
     )
   }
 }

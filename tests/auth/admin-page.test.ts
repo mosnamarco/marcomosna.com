@@ -6,7 +6,7 @@ import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { JsxEmit, ModuleKind, transpileModule } from 'typescript'
 import { getAdminPageState } from '../../src/lib/admin-auth.ts'
-import { getPasswordConfirmationError } from '../../src/lib/password-confirmation.ts'
+import { securityHeaders } from '../../src/lib/security-headers.ts'
 
 // Compile the real route while isolating Worker/database imports from this render test.
 const source = readFileSync(
@@ -17,8 +17,11 @@ const { outputText } = transpileModule(source, {
   compilerOptions: { module: ModuleKind.CommonJS, jsx: JsxEmit.React },
 })
 
-function renderPage(adminPage: string, error?: string) {
-  const route: { component?: React.ComponentType } = {}
+function renderPage(adminPage: string, error?: string, token?: string) {
+  const route: {
+    component?: React.ComponentType
+    headers?: () => Record<string, string>
+  } = {}
   const imports: Record<string, unknown> = {
     react: React,
     '@tanstack/react-router': {
@@ -26,7 +29,7 @@ function renderPage(adminPage: string, error?: string) {
         Object.assign(route, options)
         return {
           useRouteContext: () => ({ adminPage }),
-          useSearch: () => ({ error }),
+          useSearch: () => ({ error, token }),
         }
       },
     },
@@ -38,38 +41,57 @@ function renderPage(adminPage: string, error?: string) {
     '../lib/auth': {},
     '../prisma/db': {},
     '../lib/admin-auth': { getAdminPageState },
-    '../lib/password-confirmation': { getPasswordConfirmationError },
+    '../lib/security-headers': { securityHeaders },
   }
   runInNewContext(outputText, {
     exports: {},
     React,
+    URLSearchParams,
     require: (name: string) => {
       assert.ok(name in imports, `Unexpected route dependency: ${name}`)
       return imports[name]
     },
   })
   assert.ok(route.component)
+  assert.deepEqual(
+    { ...route.headers?.() },
+    {
+      ...securityHeaders,
+      'Cache-Control': 'private, no-store',
+    },
+  )
   return renderToStaticMarkup(React.createElement(route.component))
 }
 
-test('Admin page: revisiting a pending account renders verification recovery', () => {
-  const state = getAdminPageState(
-    1,
-    undefined,
-    'owner@example.com',
-    false,
-    true,
-  )
+test('Admin page: existing accounts render login and recovery without registration', () => {
+  const state = getAdminPageState(undefined, 'owner@example.com', false)
   const html = renderPage(state, 'token_expired')
   assert.match(html, /<form/)
-  assert.match(html, /Resend verification email/)
-  assert.match(html, /That verification link could not be used/)
-  assert.match(html, /type="email"/)
+  assert.match(html, /Send login link/)
+  assert.match(html, /That login link could not be used/)
+  assert.doesNotMatch(html, /<input/)
   assert.doesNotMatch(html, /type="password"/)
+  assert.doesNotMatch(html, /Create account/)
+  assert.match(
+    renderPage(getAdminPageState(undefined, 'owner@example.com')),
+    /Send login link/,
+  )
 })
 
-test('Admin page: setup renders registration and authenticated admins see no setup form', () => {
-  assert.match(renderPage('setup'), /Create admin account/)
-  assert.match(renderPage('setup'), /type="password"/)
+test('Admin page: first login uses email and authenticated admins see no login form', () => {
+  assert.match(renderPage('login'), /Send login link/)
+  assert.doesNotMatch(renderPage('login'), /<input/)
   assert.doesNotMatch(renderPage('admin'), /<form/)
+})
+
+test('Admin page: emailed tokens require an explicit POST confirmation', () => {
+  const html = renderPage('login', undefined, 'test-only-token')
+  assert.match(html, /Confirm admin login/)
+  assert.match(html, /method="post"/)
+  assert.match(
+    html,
+    /action="\/api\/auth\/magic-link\/verify\?token=test-only-token"/,
+  )
+  assert.match(html, />Log in<\/button>/)
+  assert.doesNotMatch(html, /Send login link|type="password"/)
 })

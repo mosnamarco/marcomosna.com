@@ -1,40 +1,133 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { DatabaseSync } from 'node:sqlite'
 import { betterAuth } from 'better-auth'
-import { createEmailVerificationToken } from 'better-auth/api'
 import { getMigrations } from 'better-auth/db/migration'
+import { claimRecoveryRequest } from '../../src/lib/admin-recovery.ts'
 import {
   createAdminRegistrationOptions,
   handleAdminAuthRequest,
 } from '../../src/lib/admin-registration.ts'
 
 const email = 'owner@example.com'
-const body = {
-  email,
-  name: 'Owner',
-  password: 'test-password-123',
-  confirmPassword: 'test-password-123',
-  website: '',
-}
 const secret = 'test-only-secret-for-admin-registration-123'
+const loginRateLimitMigration = readFileSync(
+  new URL(
+    '../../src/prisma/migrations/20261203000000_login_rate_limit/migration.sql',
+    import.meta.url,
+  ),
+  'utf8',
+).replace('SERIAL', 'INTEGER')
+
+test('Login allowance migration: preserve account counters without copying per-IP rows', () => {
+  const database = new DatabaseSync(':memory:')
+  try {
+    database.exec(`
+      CREATE TABLE ratelimit (key TEXT, count INTEGER, "lastRequest" BIGINT);
+      INSERT INTO ratelimit VALUES ('admin-login:owner@example.com:day', 8, 1800000000000);
+      INSERT INTO ratelimit VALUES ('127.0.0.1/sign-in/magic-link', 2, 1800000000000);
+    `)
+    database.exec(loginRateLimitMigration)
+    const rows = database.prepare('SELECT * FROM loginratelimit').all()
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0].key, 'admin-login:owner@example.com:day')
+    assert.equal(rows[0].count, 8)
+    assert.equal(rows[0].lastRequest, 1800000000000)
+  } finally {
+    database.close()
+  }
+})
+
+function transactionFor(
+  database: DatabaseSync,
+): Parameters<typeof claimRecoveryRequest>[0] {
+  let previous = Promise.resolve()
+  return (run) => {
+    const next = previous.then(async () => {
+      database.exec('BEGIN')
+      try {
+        await run(
+          async (query, ...values) =>
+            database
+              .prepare(query)
+              .all(
+                Object.fromEntries(
+                  values.map((value, index) => ['$' + (index + 1), value]),
+                ),
+              ) as Array<{ lastRequest: number }>,
+        )
+        database.exec('COMMIT')
+      } catch (error) {
+        database.exec('ROLLBACK')
+        throw error
+      }
+    })
+    previous = next.catch(() => {})
+    return next
+  }
+}
+
+function confirmLink(url: string) {
+  return new Request(url, {
+    method: 'POST',
+    headers: { origin: new URL(url).origin },
+  })
+}
+
+test('Email scanners: GET does not consume a link; only same-origin confirmation creates a session', async (t) => {
+  const messages: string[] = []
+  const { database, auth, request } = await fixture(async (url) => {
+    messages.push(url)
+  })
+  t.after(() => database.close())
+  await request('sign-in/magic-link', {})
+  const scanned = await handleAdminAuthRequest(
+    new Request(messages[0]),
+    auth.handler,
+  )
+  assert.equal(scanned.headers.get('set-cookie'), null)
+  assert.match(scanned.headers.get('location')!, /^\/admin\?token=/)
+  for (const origin of ['', 'https://untrusted.example']) {
+    const rejected = await handleAdminAuthRequest(
+      new Request(messages[0], { method: 'POST', headers: { origin } }),
+      auth.handler,
+    )
+    assert.equal(rejected.status, 403)
+  }
+  const confirmed = await handleAdminAuthRequest(
+    confirmLink(messages[0]),
+    auth.handler,
+  )
+  assert.ok(confirmed.headers.get('set-cookie'))
+})
 
 async function fixture(
   send: (url: string) => Promise<void>,
   rateLimit = false,
 ) {
   const database = new DatabaseSync(':memory:')
-  const registration = createAdminRegistrationOptions(email, async ({ url }) =>
-    send(url),
+  const transaction = transactionFor(database)
+  const registration = createAdminRegistrationOptions(
+    email,
+    async ({ url }) => send(url),
+    (recipient) => claimRecoveryRequest(transaction, recipient),
   )
   const options = {
     ...registration,
+    advanced: { database: { generateId: 'serial' as const } },
     rateLimit: { ...registration.rateLimit, enabled: rateLimit },
     database,
     baseURL: 'http://localhost:5173',
     secret,
   }
-  await (await getMigrations(options)).runMigrations()
+  await (
+    await getMigrations({
+      ...options,
+      rateLimit: { ...options.rateLimit, enabled: true },
+    })
+  ).runMigrations()
+  database.exec(loginRateLimitMigration)
   const auth = betterAuth(options)
   const request = (path: string, data: unknown) =>
     handleAdminAuthRequest(
@@ -52,270 +145,16 @@ async function fixture(
   return { database, auth, request }
 }
 
-test('Email signup: hash the password and create a session only after email verification', async (t) => {
-  const messages: string[] = []
-  const { database, auth, request } = await fixture(async (url) => {
-    messages.push(url)
-  })
-  t.after(() => database.close())
-  const response = await request('sign-up/email', body)
-  assert.equal(response.status, 200)
-  assert.equal(response.headers.get('set-cookie'), null)
-  assert.equal((await response.json()).token, null)
-  const account = database.prepare('SELECT password FROM account').get()!
-  assert.ok(account.password)
-  assert.notEqual(account.password, body.password)
-  assert.equal(
-    database.prepare('SELECT emailVerified FROM user').get()!.emailVerified,
-    0,
-  )
-  await assert.rejects(
-    auth.api.signInEmail({ body: { email, password: body.password } }),
-  )
-  assert.equal(messages.length, 1)
-  assert.equal(new URL(messages[0]).searchParams.get('callbackURL'), '/admin')
-  const expiredToken = await createEmailVerificationToken(
-    secret,
-    email,
-    undefined,
-    -1,
-  )
-  const expired = await handleAdminAuthRequest(
-    new Request(
-      `http://localhost:5173/api/auth/verify-email?token=${expiredToken}&callbackURL=/admin`,
-    ),
-    auth.handler,
-  )
-  assert.equal(expired.status, 302)
-  assert.ok(expired.headers.get('location')?.includes('error='))
-  assert.equal(expired.headers.get('set-cookie'), null)
-  const verified = await handleAdminAuthRequest(
-    new Request(messages[0]),
-    auth.handler,
-  )
-  assert.equal(verified.status, 302)
-  assert.ok(verified.headers.get('set-cookie'))
-  const cookie = verified.headers
-    .getSetCookie()
-    .map((value) => value.split(';')[0])
-    .join('; ')
-  const session = await auth.api.getSession({
-    headers: new Headers({ cookie }),
-  })
-  assert.equal(session?.user.emailVerified, true)
-  assert.equal(session.user.email, email)
-  await request('sign-up/email', body)
-  assert.equal(
-    database.prepare('SELECT count(*) AS count FROM user').get()!.count,
-    1,
-  )
-})
-
-test('Email signup: reject invalid fields, bots, unauthorized origins, and forged verification links', async (t) => {
-  const { database, auth, request } = await fixture(async () => {})
-  t.after(() => database.close())
-  const crossOrigin = await handleAdminAuthRequest(
-    new Request('http://localhost:5173/api/auth/sign-up/email', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        origin: 'https://untrusted.example',
-      },
-      body: JSON.stringify(body),
-    }),
-    auth.handler,
-  )
-  assert.equal(crossOrigin.status, 403)
-  for (const changes of [
-    { name: ' ' },
-    { name: 'x'.repeat(101) },
-    { email: 'other@example.com' },
-    { website: 'bot' },
-    { website: undefined },
-    { confirmPassword: 'different' },
-    { password: 'short', confirmPassword: 'short' },
-  ]) {
-    assert.equal(
-      (await request('sign-up/email', { ...body, ...changes })).status,
-      400,
-    )
-  }
-  assert.equal(
-    database.prepare('SELECT count(*) AS count FROM user').get()!.count,
-    0,
-  )
-  const invalid = await handleAdminAuthRequest(
-    new Request(
-      'http://localhost:5173/api/auth/verify-email?token=invalid&callbackURL=/admin',
-    ),
-    auth.handler,
-  )
-  assert.equal(invalid.status, 302)
-  assert.equal(invalid.headers.get('set-cookie'), null)
-  assert.ok(invalid.headers.get('location')?.includes('error='))
-  assert.equal((await request('sign-in/email', body)).status, 404)
-})
-
-test('Email verification: preserve unverified accounts after delivery failure and allow retry', async (t) => {
-  let fail = true
-  let deliveries = 0
-  const { database, request } = await fixture(async () => {
-    if (fail) throw new Error('provider-private-details')
-    deliveries++
-  })
-  t.after(() => database.close())
-  await request('sign-up/email', body)
-  assert.equal(
-    database.prepare('SELECT emailVerified FROM user').get()!.emailVerified,
-    0,
-  )
-  const failed = await request('send-verification-email', {
-    email,
-    website: '',
-  })
-  assert.equal(failed.status, 503)
-  assert.ok(!(await failed.text()).includes('provider-private-details'))
-  fail = false
-  assert.equal(
-    (await request('send-verification-email', { email, website: '' })).status,
-    200,
-  )
-  assert.equal(deliveries, 1)
-})
-
-test('Signup rate limit: reject the fourth request within one minute', async (t) => {
-  const { database, request } = await fixture(async () => {}, true)
-  t.after(() => database.close())
-  for (let attempt = 0; attempt < 3; attempt++) {
-    assert.equal(
-      (await request('sign-up/email', { ...body, website: 'bot' })).status,
-      400,
-    )
-  }
-  assert.equal((await request('sign-up/email', body)).status, 429)
-})
-
-test('Authentication: accept valid credentials and reject invalid, expired, or revoked sessions', async (t) => {
-  const messages: string[] = []
-  const { database, auth, request } = await fixture(async (url) => {
-    messages.push(url)
-  })
-  t.after(() => database.close())
-  await request('sign-up/email', body)
-  await handleAdminAuthRequest(new Request(messages[0]), auth.handler)
-  for (const credentials of [
-    { email, password: 'wrong-password' },
-    { email: 'missing@example.com', password: body.password },
-  ]) {
-    await assert.rejects(auth.api.signInEmail({ body: credentials }))
-  }
-  const login = await auth.api.signInEmail({
-    body: { email, password: body.password },
-    asResponse: true,
-  })
-  assert.equal(login.status, 200)
-  const cookie = login.headers
-    .getSetCookie()
-    .map((value) => value.split(';')[0])
-    .join('; ')
-  const headers = new Headers({ cookie })
-  const session = await auth.api.getSession({ headers })
-  assert.equal(session?.user.email, email)
-  assert.equal(await auth.api.getSession({ headers: new Headers() }), null)
-  assert.equal(
-    await auth.api.getSession({
-      headers: new Headers({ cookie: 'better-auth.session_token=forged' }),
-    }),
-    null,
-  )
-  await auth.api.signOut({ headers })
-  assert.equal(await auth.api.getSession({ headers }), null)
-  assert.equal(
-    database
-      .prepare('SELECT count(*) AS count FROM session WHERE token = ?')
-      .get(session.session.token)!.count,
-    0,
-  )
-
-  const nextLogin = await auth.api.signInEmail({
-    body: { email, password: body.password },
-    asResponse: true,
-  })
-  const nextCookie = nextLogin.headers
-    .getSetCookie()
-    .map((value) => value.split(';')[0])
-    .join('; ')
-  database.prepare('UPDATE session SET expiresAt = ?').run(0)
-  assert.equal(
-    await auth.api.getSession({ headers: new Headers({ cookie: nextCookie }) }),
-    null,
-  )
-})
-
-test('Signup validation: reject malformed fields and oversized passwords without side effects', async (t) => {
-  let deliveries = 0
-  const { database, request } = await fixture(async () => {
-    deliveries++
-  })
-  t.after(() => database.close())
-  for (const changes of [
-    { email: null },
-    { email: 123 },
-    { name: null },
-    { name: 123 },
-    { password: null },
-    { password: 123 },
-    { confirmPassword: undefined },
-    { website: null },
-    { website: false },
-    { password: 'x'.repeat(129), confirmPassword: 'x'.repeat(129) },
-  ]) {
-    const response = await request('sign-up/email', { ...body, ...changes })
-    assert.equal(response.status, 400, JSON.stringify(changes))
-    assert.equal(response.headers.get('set-cookie'), null)
-  }
-  for (const table of ['user', 'account', 'session']) {
-    assert.equal(
-      database.prepare(`SELECT count(*) AS count FROM ${table}`).get()!.count,
-      0,
-    )
-  }
-  assert.equal(deliveries, 0)
-})
-
-test('Verification resend: validate recipient and honeypot and reject the fourth request', async (t) => {
-  let deliveries = 0
-  const { database, request } = await fixture(async () => {
-    deliveries++
-  }, true)
-  t.after(() => database.close())
-  await request('sign-up/email', body)
-  for (const data of [
-    { email: 'other@example.com', website: '' },
-    { email, website: 'bot' },
-  ]) {
-    assert.equal((await request('send-verification-email', data)).status, 400)
-  }
-  assert.equal(deliveries, 1)
-  assert.equal(
-    (await request('send-verification-email', { email, website: '' })).status,
-    200,
-  )
-  assert.equal(deliveries, 2)
-  assert.equal(
-    (await request('send-verification-email', { email, website: '' })).status,
-    429,
-  )
-  assert.equal(deliveries, 2)
-})
-
 test('Auth endpoints: reject unsupported methods and paths before calling the handler', async () => {
   for (const [method, path] of [
+    ['POST', 'sign-up/email'],
+    ['POST', 'sign-in/email'],
+    ['POST', 'send-verification-email'],
+    ['GET', 'verify-email'],
     ['GET', 'sign-up/email'],
     ['GET', 'send-verification-email'],
     ['POST', 'verify-email'],
     ['PUT', 'sign-up/email'],
-    ['POST', 'sign-in/email'],
     ['POST', 'sign-out'],
     ['POST', 'delete-user'],
     ['POST', 'change-email'],
@@ -332,8 +171,8 @@ test('Auth endpoints: reject unsupported methods and paths before calling the ha
 })
 
 test('Auth responses: prevent caching, sanitize server errors, and preserve redirects and cookies', async () => {
-  const request = new Request(
-    'http://localhost:5173/api/auth/verify-email?token=test-only',
+  const request = confirmLink(
+    'http://localhost:5173/api/auth/magic-link/verify?token=test-only',
   )
   for (const handler of [
     async () => {
@@ -361,4 +200,307 @@ test('Auth responses: prevent caching, sanitize server errors, and preserve redi
   assert.equal(response.headers.get('set-cookie'), 'test-only=value')
   assert.equal(response.headers.get('cache-control'), 'no-store')
   assert.equal(response.headers.get('referrer-policy'), 'no-referrer')
+})
+
+test('Email login: account-wide cooldown, single-use link, and fifteen-minute expiry', async (t) => {
+  const messages: string[] = []
+  const { database, auth, request } = await fixture(async (url) => {
+    messages.push(url)
+  })
+  t.after(() => database.close())
+  assert.equal((await request('sign-in/magic-link', {})).status, 200)
+  assert.equal(messages.length, 1)
+  const token = database
+    .prepare("SELECT * FROM verification WHERE identifier LIKE 'magic-link:%'")
+    .get()!
+  const expiresAt = new Date(token.expiresAt as string).getTime()
+  assert.ok(expiresAt - Date.now() > 890000, String(token.expiresAt))
+  assert.ok(expiresAt - Date.now() <= 900000)
+  assert.ok(
+    !String(token.identifier).includes(
+      new URL(messages[0]).searchParams.get('token')!,
+    ),
+  )
+  const responses = await Promise.all([
+    request('sign-in/magic-link', {}),
+    request('sign-in/magic-link', {}),
+  ])
+  assert.deepEqual(
+    responses.map((r) => r.status),
+    [429, 429],
+  )
+  assert.equal(messages.length, 1)
+  assert.ok(Number(responses[0].headers.get('retry-after')) > 0)
+  const verified = await handleAdminAuthRequest(
+    confirmLink(messages[0]),
+    auth.handler,
+  )
+  assert.ok(verified.headers.get('set-cookie'))
+  assert.equal(
+    (
+      await handleAdminAuthRequest(confirmLink(messages[0]), auth.handler)
+    ).headers.get('set-cookie'),
+    null,
+  )
+  database
+    .prepare(
+      "UPDATE loginratelimit SET lastRequest = 0 WHERE key LIKE 'admin-login:%'",
+    )
+    .run()
+  assert.equal((await request('sign-in/magic-link', {})).status, 200)
+  database
+    .prepare(
+      "UPDATE verification SET expiresAt = 0 WHERE identifier LIKE 'magic-link:%'",
+    )
+    .run()
+  const expired = await handleAdminAuthRequest(
+    confirmLink(messages[1]),
+    auth.handler,
+  )
+  assert.equal(expired.headers.get('set-cookie'), null)
+  assert.match(expired.headers.get('location')!, /error=/)
+})
+
+test('Email login: independent browser sessions and outstanding links remain usable', async (t) => {
+  const messages: string[] = []
+  const { database, auth, request } = await fixture(async (url) => {
+    messages.push(url)
+  })
+  t.after(() => database.close())
+  assert.equal((await request('sign-in/magic-link', {})).status, 200)
+  database
+    .prepare('UPDATE loginratelimit SET "lastRequest" = 0 WHERE key = ?')
+    .run(`admin-login:${email}:minute`)
+  assert.equal((await request('sign-in/magic-link', {})).status, 200)
+  const sessions = []
+  for (const url of messages) {
+    const response = await handleAdminAuthRequest(
+      confirmLink(url),
+      auth.handler,
+    )
+    const cookie = response.headers
+      .getSetCookie()
+      .map((value) => value.split(';')[0])
+      .join('; ')
+    const session = await auth.api.getSession({
+      headers: new Headers({ cookie }),
+      query: { disableRefresh: true },
+    })
+    assert.ok(session)
+    assert.ok(session.session.expiresAt.getTime() - Date.now() > 604790000)
+    assert.ok(session.session.expiresAt.getTime() - Date.now() <= 604800000)
+    sessions.push(session.session.id)
+  }
+  assert.equal(new Set(sessions).size, 2)
+  assert.equal(
+    database.prepare('SELECT count(*) AS count FROM session').get()!.count,
+    2,
+  )
+})
+
+test('Email login: per-IP attempt limits return a retry delay without sending more mail', async (t) => {
+  const messages: string[] = []
+  const { database, request } = await fixture(async (url) => {
+    messages.push(url)
+  }, true)
+  t.after(() => database.close())
+  for (let i = 0; i < 5; i++) await request('sign-in/magic-link', {})
+  const denied = await request('sign-in/magic-link', {})
+  assert.equal(denied.status, 429)
+  assert.ok(Number(denied.headers.get('x-retry-after')) > 0)
+  assert.equal(messages.length, 1)
+})
+
+test('Login allowance: native limiter cleanup preserves hourly and daily counters', async (t) => {
+  let sent = 0
+  const { database, request } = await fixture(async () => {
+    sent++
+  }, true)
+  t.after(() => database.close())
+  const base = Date.now()
+  let now = base
+  t.mock.method(Date, 'now', () => now)
+  for (let hour = 0; hour < 2; hour++) {
+    for (let minute = 0; minute < 5; minute++) {
+      now = base + hour * 3600000 + minute * 61000
+      assert.equal((await request('sign-in/magic-link', {})).status, 200)
+    }
+    now += 61000
+    assert.equal((await request('sign-in/magic-link', {})).status, 429)
+  }
+  now = base + 2 * 3600000
+  assert.equal((await request('sign-in/magic-link', {})).status, 429)
+  assert.equal(sent, 10)
+})
+
+test('Forgot login: no account on delivery failure, no arbitrary recipients, and delivery failure consumes the allowance', async (t) => {
+  let fail = false
+  const messages: string[] = []
+  const { database, request } = await fixture(async (url) => {
+    if (fail) throw new Error('private-provider-details')
+    messages.push(url)
+  })
+  t.after(() => database.close())
+  fail = true
+  const response = await request('sign-in/magic-link', {
+    email: 'attacker@example.com',
+  })
+  assert.equal(response.status, 503)
+  assert.ok(!(await response.text()).includes('private-provider-details'))
+  assert.equal((await request('sign-in/magic-link', {})).status, 429)
+  assert.equal(
+    database.prepare('SELECT count(*) AS count FROM user').get()!.count,
+    0,
+  )
+})
+
+test('Forgot login: reject cross-origin requests before consuming the allowance', async (t) => {
+  const messages: string[] = []
+  const { database, auth, request } = await fixture(async (url) => {
+    messages.push(url)
+  })
+  t.after(() => database.close())
+  const response = await handleAdminAuthRequest(
+    new Request('http://localhost:5173/api/auth/sign-in/magic-link', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'https://untrusted.example',
+      },
+      body: '{}',
+    }),
+    auth.handler,
+  )
+  assert.equal(response.status, 403)
+  assert.equal(
+    database
+      .prepare(
+        "SELECT count(*) AS count FROM loginratelimit WHERE key LIKE 'admin-login:%'",
+      )
+      .get()!.count,
+    0,
+  )
+  const responses = await Promise.all([
+    request('sign-in/magic-link', {}),
+    request('sign-in/magic-link', {}),
+  ])
+  assert.deepEqual(responses.map((result) => result.status).sort(), [200, 429])
+  assert.equal(messages.length, 1)
+  const verified = await handleAdminAuthRequest(
+    confirmLink(messages[0]),
+    auth.handler,
+  )
+  assert.ok(verified.headers.get('set-cookie'))
+  assert.equal(
+    database.prepare('SELECT emailVerified FROM user').get()!.emailVerified,
+    1,
+  )
+})
+
+test('Login allowance: exact cooldown, hourly/daily caps, rollback, and database errors', async (t) => {
+  const { database } = await fixture(async () => {})
+  t.after(() => database.close())
+  const base = 1800000000000
+  let now = base
+  t.mock.method(Date, 'now', () => now)
+  const transaction = transactionFor(database)
+  const claim = () => claimRecoveryRequest(transaction, email)
+  assert.equal(await claim(), 0)
+  now += 59999
+  assert.equal(await claim(), 1)
+  now += 1
+  assert.equal(await claim(), 0)
+  for (let i = 2; i < 5; i++) {
+    now = base + i * 60000
+    assert.equal(await claim(), 0)
+  }
+  now = base + 5 * 60000
+  assert.equal(await claim(), 3300)
+  assert.equal(
+    database
+      .prepare('SELECT count FROM loginratelimit WHERE key = ?')
+      .get('admin-login:' + email + ':day')!.count,
+    5,
+  )
+  now = base + 3600000
+  for (let i = 0; i < 5; i++) {
+    assert.equal(await claim(), 0)
+    now += 60000
+  }
+  assert.equal(await claim(), Math.ceil((base + 86400000 - now) / 1000))
+  now = base + 86400000 - 1
+  assert.equal(await claim(), 1)
+  now += 1
+  assert.equal(await claim(), 0)
+  await assert.rejects(
+    claimRecoveryRequest(async () => {
+      throw new Error('unavailable')
+    }, email),
+  )
+})
+
+test('Email-only authentication: bootstrap after verification, reuse the account, and reject password login', async (t) => {
+  const messages: string[] = []
+  const { database, auth, request } = await fixture(async (url) => {
+    messages.push(url)
+  })
+  t.after(() => database.close())
+  await request('sign-in/magic-link', {
+    email: 'attacker@example.com',
+    name: 'Attacker',
+  })
+  assert.equal(
+    database.prepare('SELECT count(*) AS count FROM user').get()!.count,
+    0,
+  )
+  const verified = await handleAdminAuthRequest(
+    confirmLink(messages[0]),
+    auth.handler,
+  )
+  const cookie = verified.headers
+    .getSetCookie()
+    .map((value) => value.split(';')[0])
+    .join('; ')
+  const headers = new Headers({ cookie })
+  const session = await auth.api.getSession({ headers })
+  assert.equal(session?.user.email, email)
+  assert.equal(session.user.emailVerified, true)
+  assert.equal(
+    database.prepare('SELECT count(*) AS count FROM account').get()!.count,
+    0,
+  )
+  await assert.rejects(
+    auth.api.signInEmail({ body: { email, password: 'old-password' } }),
+  )
+  assert.equal(
+    await auth.api.getSession({
+      headers: new Headers({ cookie: 'better-auth.session_token=forged' }),
+    }),
+    null,
+  )
+  await auth.api.signOut({ headers })
+  assert.equal(await auth.api.getSession({ headers }), null)
+  database.prepare('UPDATE loginratelimit SET lastRequest = 0').run()
+  await request('sign-in/magic-link', {})
+  const next = await handleAdminAuthRequest(
+    confirmLink(messages[1]),
+    auth.handler,
+  )
+  assert.ok(next.headers.get('set-cookie'))
+  assert.equal(
+    database.prepare('SELECT count(*) AS count FROM user').get()!.count,
+    1,
+  )
+  const nextCookie = next.headers
+    .getSetCookie()
+    .map((value) => value.split(';')[0])
+    .join('; ')
+  database.prepare('UPDATE session SET expiresAt = 0').run()
+  assert.equal(
+    await auth.api.getSession({ headers: new Headers({ cookie: nextCookie }) }),
+    null,
+  )
+  database.prepare("UPDATE user SET email = 'different@example.com'").run()
+  database.prepare('UPDATE loginratelimit SET lastRequest = 0').run()
+  assert.equal((await request('sign-in/magic-link', {})).status, 400)
 })
