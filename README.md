@@ -219,6 +219,72 @@ npm run format
 npm run check
 ```
 
+## Admin content manager
+
+The admin page edits the homepage portrait (image upload, description, and caption)
+and selected projects, including their previews, links, technology icons, and order.
+Images are uploaded to R2; external image URLs are not supported. Project website
+links still accept HTTPS URLs. Removing a project requires confirmation, and content
+changes take effect together when **Save changes** succeeds. Image selections stay
+in the browser with local previews; nothing uploads until **Save changes** is clicked.
+Each image and icon picker also accepts clipboard images: click or tab to the dashed
+paste area and press **⌘V / Ctrl+V**. Only **Choose image** opens the file picker.
+Pasted images follow the same format and size limits.
+Leaving with unsaved edits prompts for confirmation, including internal navigation.
+Internal navigation is blocked while a save is in progress.
+Save validates the form, uploads selected files, then saves the content. Failed saves
+retain edits for retry and reuse files already uploaded during that attempt. Uploaded
+files are publicly accessible even if the subsequent content save fails.
+On desktop, forms sit beside a sticky preview that follows the field being edited.
+On smaller screens, the preview follows the forms. Frosted groups use an 8px spacing
+scale and the homepage's typography.
+
+Apply the additive `20261203010000_site_content` migration before using the manager,
+then regenerate the Prisma client. It adds `sitesettings` and `project` without
+changing authentication tables. Before the first save, the editor and homepage use
+the existing portfolio content from [src/data/default-content.ts](src/data/default-content.ts).
+The first save persists that content; saving an empty project list intentionally
+removes all project cards. The homepage retains its original content if the content
+tables have not been migrated yet; the admin page reports the missing setup.
+
+Each save checks the current verified admin session and request origin, validates
+the content, and writes it in one transaction. A revision check rejects stale edits
+from another tab. Reloading after a conflict discards the local unsaved edits, so
+copy anything you need before reloading. Technology lists are validated JSON arrays
+on each project; there is no separate shared technology catalog.
+
+### R2 image storage setup
+
+1. In the Cloudflare account used for deployment, create a **private** R2 bucket
+   named `marcomosna`.
+2. [wrangler.jsonc](wrangler.jsonc) already binds that bucket as `MEDIA_BUCKET`.
+   If using an existing bucket, change only its `bucket_name` to match. This is
+   non-secret configuration, not an environment variable.
+3. Deploy the Worker with the binding. Keep the bucket's public access disabled.
+   The application serves images at `/media/<generated-filename>`.
+
+No new environment variables, S3 access keys, API secrets, custom image domain, or
+R2 CORS policy are required. Keep existing authentication and database configuration
+unchanged. Local development uses Cloudflare's local R2 simulation; local uploads
+are separate from production uploads. Do not enable a remote binding unless you
+intend development uploads to write to a real bucket.
+
+The upload endpoint requires a freshly checked, verified admin session and a
+same-origin request. It accepts PNG, JPEG, WebP and GIF files up to 5 MB, checks file
+signatures and container completeness, and rejects SVG and HTML. The editor also
+decodes each new image before uploading it; undecodable files keep the save from
+publishing. Server checks are structural, not a full pixel decoder. Failed project
+previews show a placeholder, and failed technology icons show their names.
+Generated filenames are immutable; responses
+use a one-year cache lifetime. The existing database columns store site-relative
+image paths, so this integration needs no additional database migration.
+
+Existing external image references are omitted when content is loaded; upload
+replacement images before saving. Technology names remain visible without icons.
+Older, replaced, or abandoned uploads are retained to avoid deleting images still
+used elsewhere. Removing an image from a form does not delete the R2 object; storage
+cleanup is manual. Do not apply a blanket bucket expiration rule to published images.
+
 ## Production hosting and deployment
 
 Production targets **Cloudflare Workers**, using the Cloudflare Vite plugin and

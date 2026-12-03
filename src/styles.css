@@ -296,6 +296,8 @@ body > footer {
 .hero-photo {
   position: relative;
   isolation: isolate;
+  aspect-ratio: 1 / 1.02;
+  background: #eee;
 }
 
 .hero-photo::before {
@@ -315,14 +317,27 @@ body > footer {
 .hero-photo img {
   display: block;
   width: 100%;
+  height: 100%;
   aspect-ratio: 1 / 1.02;
   object-fit: cover;
   background: #eee;
 }
 
+.hero-photo-placeholder {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 32px;
+  border: 1px solid #bbb;
+  color: #555;
+  font-size: 16px;
+  text-align: center;
+}
+
 .hero-name {
   position: absolute;
-  top: -10px;
+  top: -32px;
   right: -220px;
   white-space: nowrap;
   font-size: 28px;
@@ -1008,4 +1023,437 @@ a.project-link:focus-visible {
   margin-top: 48px;
   padding-top: 24px;
   border-top: 1px solid #888;
+}
+
+.content-manager {
+  width: min(1280px, calc(100% - 64px));
+  padding-block: 64px 96px;
+  margin-bottom: 32px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.content-manager h1 {
+  margin-block: 8px 16px;
+  font-size: 28px;
+  line-height: 1.1;
+}
+
+.content-manager p {
+  margin-block: 0 16px;
+}
+
+.content-heading-row,
+.content-project-heading,
+.content-save-bar,
+.content-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.content-manager .content-eyebrow {
+  margin: 0;
+  color: #555;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.content-intro,
+.content-help,
+.content-optional,
+.content-number {
+  color: #555;
+}
+
+.content-manager .content-intro {
+  margin-bottom: 32px;
+}
+
+.content-help {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.content-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 32px;
+}
+
+.content-workspace > * {
+  min-width: 0;
+}
+
+.content-group,
+.content-save-bar {
+  padding: 32px;
+  border: 1px solid rgb(85 85 85 / 20%);
+  background: rgb(255 255 255 / 88%);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.content-manager .section-divider {
+  width: 100%;
+  margin-block: 0 32px;
+}
+
+.content-manager .section-divider h2 {
+  margin: 0;
+  padding: 8px 16px;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 16px;
+}
+
+.content-manager .content-fields {
+  min-width: 0;
+  margin: 0;
+}
+
+.content-manager .inquiry-form {
+  font-size: 14px;
+}
+
+.content-manager .inquiry-form > input,
+.content-manager .inquiry-form textarea {
+  min-height: 48px;
+  padding: 16px;
+  margin-bottom: 16px;
+  background: rgb(255 255 255 / 80%);
+}
+
+.content-manager .inquiry-form textarea {
+  min-height: 128px;
+}
+
+.content-manager .inquiry-form fieldset:not(.content-fields) {
+  margin-bottom: 32px;
+}
+
+.content-projects-section {
+  margin-top: 32px;
+}
+
+.content-project-list {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+}
+
+.content-project.content-group {
+  padding: 16px;
+}
+
+.content-project-heading {
+  gap: 8px;
+}
+
+.content-project .inquiry-form {
+  font-size: 13px;
+}
+
+.content-project .inquiry-form > label {
+  font-size: 12px;
+}
+
+.content-project .inquiry-form > input,
+.content-project .inquiry-form textarea {
+  min-height: 44px;
+  padding: 8px;
+  margin-bottom: 16px;
+}
+
+.content-project .inquiry-form textarea {
+  min-height: 88px;
+}
+
+.content-manager .content-project summary {
+  min-height: 44px;
+  padding-block: 8px;
+  font-size: 13px;
+}
+
+.content-manager .content-project button.content-secondary {
+  min-height: 44px;
+  padding: 8px;
+}
+
+.content-project-heading h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.content-number {
+  margin-right: 16px;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.content-actions {
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.content-manager button {
+  min-height: 48px;
+  padding: 16px;
+}
+
+.content-manager button.content-secondary {
+  align-self: auto;
+  border: 1px solid #aaa;
+  background: rgb(255 255 255 / 72%);
+  padding: 8px 16px;
+  font-size: 12px;
+}
+
+.content-manager button:disabled {
+  opacity: 0.45;
+}
+
+.content-manager button,
+.content-manager summary {
+  cursor: pointer;
+}
+
+.content-manager summary {
+  min-height: 48px;
+  margin-top: 8px;
+  padding-block: 16px;
+  font-weight: 700;
+}
+
+.content-manager :is(button, input, textarea, summary):focus-visible {
+  outline: 2px solid #212121;
+  outline-offset: 4px;
+}
+
+.content-project-editor {
+  margin-top: 8px;
+}
+
+.content-technology {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.content-manager .content-technology .inquiry-form > input {
+  margin-bottom: 0;
+}
+
+.content-technology > button {
+  align-self: end;
+}
+
+.content-manager .content-project .inquiry-form fieldset {
+  margin-bottom: 16px;
+}
+
+.content-remove {
+  margin-block: 16px;
+  padding: 16px;
+  border-left: 2px solid #212121;
+}
+
+.content-save-bar {
+  margin-top: 32px;
+}
+
+.content-manager .content-save-bar p {
+  margin: 0;
+  color: #555;
+}
+
+.content-manager #content-status {
+  margin-top: 16px;
+}
+
+.image-upload {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 16px;
+}
+
+.image-upload-label {
+  font-weight: 700;
+}
+
+.content-manager button.image-paste-area {
+  min-width: 0;
+  width: 100%;
+  min-height: 64px;
+  padding: 16px;
+  border: 1px dashed #777;
+  background: rgb(255 255 255 / 88%);
+  color: #555;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.content-manager button.image-paste-area:focus {
+  border-color: #212121;
+  outline: 2px solid #212121;
+  outline-offset: 4px;
+  background: #fff;
+  color: #000;
+}
+
+.image-upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.content-manager .image-upload p {
+  margin: 0;
+}
+
+.image-upload-help {
+  display: grid;
+  gap: 8px;
+}
+
+.content-manager .image-upload-status {
+  color: #212121;
+}
+
+.content-technology .image-upload {
+  margin: 0;
+}
+
+.project-stack span {
+  display: block;
+  font-size: 12px;
+  line-height: 22px;
+}
+
+.content-live-preview {
+  position: sticky;
+  top: 32px;
+  max-height: calc(100dvh - 64px);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.content-preview-heading {
+  margin-bottom: 32px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #ccc;
+}
+
+.content-preview-heading h2 {
+  margin-block: 8px 16px;
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+.content-preview-heading .content-help {
+  margin-bottom: 0;
+}
+
+.content-portrait-preview {
+  margin: 0;
+  padding: 0 32px 32px 0;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.content-portrait-preview figcaption {
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+.content-portrait-preview .hero-photo::before {
+  transform: translate(16px, 16px);
+}
+
+.content-portrait-preview .hero-photo:hover::before {
+  transform: translate(24px, 24px);
+}
+
+.content-portrait-preview .content-preview-name {
+  margin: 32px 0 0;
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+.content-preview-project {
+  padding: 16px 0 0 16px;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.content-preview-project .project-preview,
+.content-preview-project .project-card h3,
+.content-preview-project .project-card p:not(:last-child) {
+  margin-bottom: 16px;
+}
+
+.content-preview-project .project-stack {
+  left: -16px;
+  max-width: calc(100% + 16px);
+  gap: 8px;
+  padding: 8px;
+}
+
+.content-preview-project .project-link {
+  top: -8px;
+  padding: 8px;
+}
+
+.content-preview-project .project-placeholder {
+  gap: 16px;
+  padding: 32px;
+}
+
+@media (max-width: 960px) {
+  .content-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .content-live-preview {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 600px) {
+  .content-manager {
+    width: calc(100% - 32px);
+    padding-block: 32px 64px;
+  }
+
+  .content-group,
+  .content-save-bar {
+    padding: 16px;
+  }
+
+  .content-technology {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .content-technology > .inquiry-form:nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .content-technology > button {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .content-save-bar > button {
+    width: 100%;
+  }
 }

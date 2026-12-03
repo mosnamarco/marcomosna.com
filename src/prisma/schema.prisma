@@ -101,3 +101,31 @@ model LoginRateLimit {
 
   @@map("loginratelimit")
 }
+
+model SiteSettings {
+  id        Int      @id
+  imageUrl  String
+  imageAlt  String
+  caption   String
+  revision  Int      @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@map("sitesettings")
+}
+
+model Project {
+  id           String   @id @default(uuid()) @db.Uuid
+  title        String
+  summary      String
+  contribution String
+  imageUrl     String
+  imageAlt     String
+  linkLabel    String
+  linkUrl      String
+  technologies Json
+  position     Int
+
+  @@index([position])
+  @@map("project")
+}

@@ -2,8 +2,10 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { MotionConfig, motion } from 'motion/react'
 import { useEffect } from 'react'
 import SelectedWork from '../components/SelectedWork'
+import PortraitImage from '../components/PortraitImage'
 import ContactSection from '../components/ContactSection'
 import { getCurrentSection } from '../lib/current-section'
+import { getPublicContent } from '../lib/content-functions'
 import type { Variants } from 'motion/react'
 
 const MotionLink = motion.create(Link)
@@ -23,6 +25,7 @@ const heroItem: Variants = {
 }
 
 export const Route = createFileRoute('/')({
+  loader: () => getPublicContent(),
   head: () => ({
     meta: [
       { title: 'Marco D. Mosna | Full-Stack Developer in the Philippines' },
@@ -37,6 +40,7 @@ export const Route = createFileRoute('/')({
 })
 
 function App() {
+  const content = Route.useLoaderData()
   const navigate = Route.useNavigate()
 
   useEffect(() => {
@@ -103,16 +107,13 @@ function App() {
                 ease: [0.22, 1, 0.36, 1],
               }}
             >
-              <figcaption>scraped from my LinkedIn profile :&gt;</figcaption>
-              <div className="hero-photo">
-                <img
-                  src="https://media.licdn.com/dms/image/v2/D5603AQEHfh9OLvDwKQ/profile-displayphoto-scale_200_200/B56aIbiD3GG0Ac-/0/1795758245815?e=1797465600&v=beta&t=jROTAl3K2d3XY8thVc-ByPCFUCkoqivPDv8d_4njtks"
-                  alt="Marco outdoors, wearing a red jacket and black cap"
-                  width={400}
-                  height={400}
-                  fetchPriority="high"
-                />
-              </div>
+              {content.header.caption && (
+                <figcaption>{content.header.caption}</figcaption>
+              )}
+              <PortraitImage
+                src={content.header.imageUrl}
+                alt={content.header.imageAlt}
+              />
               <div className="hero-name">
                 <span className="z-1">MARCO D.</span> MOSNA
               </div>
@@ -162,7 +163,7 @@ function App() {
             </motion.div>
           </div>
         </section>
-        <SelectedWork />
+        <SelectedWork projects={content.projects} />
         <ContactSection />
       </main>
     </MotionConfig>

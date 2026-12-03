@@ -1,3 +1,5 @@
+import FallbackImage from './FallbackImage'
+
 export type ProjectCardProps = {
   title: string
   summary: string
@@ -18,21 +20,20 @@ export default function ProjectCard({
   return (
     <article className="project-card">
       <div className="project-preview">
-        {image ? (
-          <img
-            className="project-image"
-            src={image.src}
-            alt={image.alt}
-            width={640}
-            height={360}
-            loading="lazy"
-          />
-        ) : (
-          <div className="project-image project-placeholder">
-            <span>{title}</span>
-            <small>Project preview coming soon</small>
-          </div>
-        )}
+        <FallbackImage
+          className="project-image"
+          src={image?.src ?? ''}
+          alt={image?.alt ?? ''}
+          width={640}
+          height={360}
+          loading="lazy"
+          fallback={
+            <div className="project-image project-placeholder">
+              <span>{title}</span>
+              <small>Project preview coming soon</small>
+            </div>
+          }
+        />
         {link.href ? (
           <a
             className="project-link"
@@ -49,12 +50,13 @@ export default function ProjectCard({
         <ul className="project-stack" aria-label="Technology stack">
           {technologies.map(({ name, icon }) => (
             <li key={name} title={name}>
-              <img
+              <FallbackImage
                 src={icon}
                 alt={name}
                 width={22}
                 height={22}
                 loading="lazy"
+                fallback={<span>{name}</span>}
               />
             </li>
           ))}
