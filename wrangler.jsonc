@@ -3,6 +3,8 @@
   "name": "marcomosna",
   "compatibility_date": "2025-09-02",
   "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": true,
   "main": "@tanstack/react-start/server-entry",
   "r2_buckets": [{ "binding": "MEDIA_BUCKET", "bucket_name": "marcomosna" }],
   "hyperdrive": [
