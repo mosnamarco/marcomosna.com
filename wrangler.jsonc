@@ -12,4 +12,11 @@
       "localConnectionString": "postgresql://postgres:unused@localhost:5438/postgres",
     },
   ],
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "persist": true
+    }
+  },
 }
