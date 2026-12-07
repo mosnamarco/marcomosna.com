@@ -231,7 +231,10 @@ npm run check
 The “What can I help you build?” form sends a thank-you email to the submitted
 address through Resend, quoting the selected project type, email, and project
 details. A separate activity notification sends the same details to
-`mmosna.cs@gmail.com`, with the visitor's address as Reply-To. The owner message
+`mmosna.cs@gmail.com`, with the visitor's address as Reply-To. Its subject is
+`Inquiry - <selected project type> - <YYYY-MM-DD>` using the date in Asia/Manila.
+Its body contains only the selected option under “Project type:”
+and the visitor's full project details under “Project details:”. The owner message
 does not use the editable confirmation template or its attachments. The form does
 not create accounts, store inquiry text in the application database, or use AI.
 Inputs are trimmed, control characters

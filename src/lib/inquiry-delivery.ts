@@ -1,5 +1,5 @@
 import { Resend } from 'resend'
-import { inquiryDetails, inquiryEmail } from './inquiry.ts'
+import { inquiryEmail, ownerInquiryEmail } from './inquiry.ts'
 import type { Inquiry } from './inquiry.ts'
 import { renderInquiryTemplate } from './inquiry-template.ts'
 import type { EmailTemplate } from './inquiry-template.ts'
@@ -85,7 +85,6 @@ export function createInquirySender(
         : inquiryEmail(input)),
       ...(attachments.length ? { attachments } : {}),
     }
-    const details = inquiryDetails(input)
     const results = await Promise.allSettled([
       resend.emails.send(visitor, {
         idempotencyKey,
@@ -96,9 +95,7 @@ export function createInquirySender(
           from,
           to: 'mmosna.cs@gmail.com',
           replyTo: input.email,
-          subject: 'New project inquiry',
-          text: `New activity on marcomosna.com: a visitor submitted a project inquiry.\n\n${details.text}`,
-          html: `<p>New activity on marcomosna.com: a visitor submitted a project inquiry.</p>${details.html}`,
+          ...ownerInquiryEmail(input),
         },
         {
           idempotencyKey: `${idempotencyKey}-owner`,

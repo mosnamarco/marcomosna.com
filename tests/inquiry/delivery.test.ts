@@ -1,10 +1,33 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { defaultEmailTemplate } from '../../src/lib/inquiry-template.ts'
+import { ownerInquiryEmail } from '../../src/lib/inquiry.ts'
 import {
   createInquirySender,
   verifyInquiryToken,
 } from '../../src/lib/inquiry-delivery.ts'
+
+test('Owner notification: Manila date, selected type and full details without confirmation copy', () => {
+  const input = {
+    projectType: 'A website from scratch',
+    projectDetails: 'First line\nSecond line <script> & "quoted"',
+  }
+  const message = ownerInquiryEmail(input, new Date('2026-12-07T16:00:00Z'))
+  assert.equal(message.subject, 'Inquiry - A website from scratch - 2026-12-08')
+  assert.equal(
+    message.text,
+    `Project type: ${input.projectType}\n\nProject details:\n${input.projectDetails}`,
+  )
+  assert.match(
+    message.html,
+    /First line\nSecond line &lt;script&gt; &amp; &quot;quoted&quot;/,
+  )
+  assert.doesNotMatch(message.html, /<script>|If you did not|New activity/)
+  assert.equal(
+    ownerInquiryEmail(input, new Date('2026-12-07T15:59:59Z')).subject,
+    'Inquiry - A website from scratch - 2026-12-07',
+  )
+})
 
 test('Resend: either recipient failing or returning no delivery ID prevents success', async (t) => {
   const input = {
@@ -141,7 +164,7 @@ test('Resend: saved template and actual image attachment bytes are sent', async 
         assert.equal(body.attachments[0].content, 'AQID')
       } else {
         assert.equal(body.to, 'mmosna.cs@gmail.com')
-        assert.equal(body.subject, 'New project inquiry')
+        assert.match(body.subject, /^Inquiry - Website - \d{4}-\d{2}-\d{2}$/)
         assert.doesNotMatch(body.html, /Custom body/)
         assert.equal(body.attachments, undefined)
       }
@@ -202,9 +225,15 @@ test('Resend: separate visitor and owner messages, escaped details, stable disti
         new Headers(options.headers).get('Idempotency-Key'),
         owner ? 'inquiry-test-owner' : 'inquiry-test',
       )
-      assert.match(body.html, /<blockquote/)
+      if (!owner) assert.match(body.html, /<blockquote/)
       assert.doesNotMatch(body.html, /<script>/)
-      assert.match(body.text, /person@vouris.com/)
+      if (owner) {
+        assert.doesNotMatch(
+          body.text,
+          /person@vouris.com|New activity|If you did not/,
+        )
+        assert.match(body.text, /^Project type: A website from scratch/)
+      } else assert.match(body.text, /person@vouris.com/)
       assert.match(body.text, /A website from scratch/)
       assert.match(body.text, /<script>bad<\/script>/)
       return Response.json(

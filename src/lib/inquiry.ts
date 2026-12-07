@@ -72,22 +72,41 @@ export function inquiryEmail(
   }
 }
 
+function escape(text: string) {
+  return text.replace(
+    /[&<>"']/g,
+    (character) =>
+      ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      })[character]!,
+  )
+}
+
+export function ownerInquiryEmail(
+  input: Pick<Inquiry, 'projectType' | 'projectDetails'>,
+  now = new Date(),
+) {
+  const date = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Manila',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now)
+  return {
+    subject: `Inquiry - ${input.projectType} - ${date}`,
+    text: `Project type: ${input.projectType}\n\nProject details:\n${input.projectDetails}`,
+    html: `<p><strong>Project type:</strong> ${escape(input.projectType)}</p><p><strong>Project details:</strong></p><div style="white-space:pre-wrap">${escape(input.projectDetails)}</div>`,
+  }
+}
+
 export function inquiryDetails(
   input: Pick<Inquiry, 'email' | 'projectType' | 'projectDetails'>,
 ) {
   const details = `Project type: ${input.projectType}\nEmail: ${input.email}\n\n${input.projectDetails}`
-  const escape = (text: string) =>
-    text.replace(
-      /[&<>"']/g,
-      (character) =>
-        ({
-          '&': '&amp;',
-          '<': '&lt;',
-          '>': '&gt;',
-          '"': '&quot;',
-          "'": '&#39;',
-        })[character]!,
-    )
   return {
     text: `${details
       .split('\n')
