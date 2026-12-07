@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as LegalRouteImport } from './routes/legal'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ApiInquiryRouteImport } from './routes/api.inquiry'
 import { Route as ApiMediaRouteImport } from './routes/api.media'
 import { Route as MediaKeyRouteImport } from './routes/media.$key'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
@@ -37,6 +38,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiInquiryRoute = ApiInquiryRouteImport.update({
+  id: '/api/inquiry',
+  path: '/api/inquiry',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMediaRoute = ApiMediaRouteImport.update({
   id: '/api/media',
   path: '/api/media',
@@ -58,6 +64,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/legal': typeof LegalRoute
   '/privacy': typeof PrivacyRoute
+  '/api/inquiry': typeof ApiInquiryRoute
   '/api/media': typeof ApiMediaRoute
   '/media/$key': typeof MediaKeyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -67,6 +74,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/legal': typeof LegalRoute
   '/privacy': typeof PrivacyRoute
+  '/api/inquiry': typeof ApiInquiryRoute
   '/api/media': typeof ApiMediaRoute
   '/media/$key': typeof MediaKeyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -77,6 +85,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/legal': typeof LegalRoute
   '/privacy': typeof PrivacyRoute
+  '/api/inquiry': typeof ApiInquiryRoute
   '/api/media': typeof ApiMediaRoute
   '/media/$key': typeof MediaKeyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -88,6 +97,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/legal'
     | '/privacy'
+    | '/api/inquiry'
     | '/api/media'
     | '/media/$key'
     | '/api/auth/$'
@@ -97,6 +107,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/legal'
     | '/privacy'
+    | '/api/inquiry'
     | '/api/media'
     | '/media/$key'
     | '/api/auth/$'
@@ -106,6 +117,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/legal'
     | '/privacy'
+    | '/api/inquiry'
     | '/api/media'
     | '/media/$key'
     | '/api/auth/$'
@@ -116,6 +128,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   LegalRoute: typeof LegalRoute
   PrivacyRoute: typeof PrivacyRoute
+  ApiInquiryRoute: typeof ApiInquiryRoute
   ApiMediaRoute: typeof ApiMediaRoute
   MediaKeyRoute: typeof MediaKeyRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -151,6 +164,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/inquiry': {
+      id: '/api/inquiry'
+      path: '/api/inquiry'
+      fullPath: '/api/inquiry'
+      preLoaderRoute: typeof ApiInquiryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/media': {
       id: '/api/media'
       path: '/api/media'
@@ -180,6 +200,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   LegalRoute: LegalRoute,
   PrivacyRoute: PrivacyRoute,
+  ApiInquiryRoute: ApiInquiryRoute,
   ApiMediaRoute: ApiMediaRoute,
   MediaKeyRoute: MediaKeyRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

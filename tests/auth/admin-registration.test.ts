@@ -105,6 +105,7 @@ test('Email scanners: GET does not consume a link; only same-origin confirmation
 async function fixture(
   send: (url: string) => Promise<void>,
   rateLimit = false,
+  verify = async (token: string) => token === 'test-proof',
 ) {
   const database = new DatabaseSync(':memory:')
   const transaction = transactionFor(database)
@@ -112,6 +113,7 @@ async function fixture(
     email,
     async ({ url }) => send(url),
     (recipient) => claimRecoveryRequest(transaction, recipient),
+    verify,
   )
   const options = {
     ...registration,
@@ -138,12 +140,52 @@ async function fixture(
           origin: 'http://localhost:5173',
           'cf-connecting-ip': '127.0.0.1',
         },
-        body: JSON.stringify(data),
+        body: JSON.stringify({
+          turnstileToken: 'test-proof',
+          ...(data as object),
+        }),
       }),
       auth.handler,
     )
   return { database, auth, request }
 }
+
+test('Login verification: invalid, missing and unavailable proofs never consume the email allowance', async (t) => {
+  let sent = 0
+  const { database, request } = await fixture(
+    async () => {
+      sent++
+    },
+    false,
+    async (token) => {
+      if (token === 'unavailable') throw new Error('private-verifier-error')
+      return token === 'test-proof'
+    },
+  )
+  t.after(() => database.close())
+  for (const turnstileToken of [
+    undefined,
+    '',
+    'invalid',
+    'unavailable',
+    'x'.repeat(2049),
+  ]) {
+    const response = await request('sign-in/magic-link', { turnstileToken })
+    assert.ok(
+      response.status >= 400,
+      `Rejected proof: ${String(turnstileToken).slice(0, 20)}`,
+    )
+    assert.doesNotMatch(await response.text(), /private-verifier-error/)
+    assert.equal(
+      database.prepare('SELECT count(*) AS count FROM loginratelimit').get()!
+        .count,
+      0,
+    )
+    assert.equal(sent, 0)
+  }
+  assert.equal((await request('sign-in/magic-link', {})).status, 200)
+  assert.equal(sent, 1)
+})
 
 test('Auth endpoints: reject unsupported methods and paths before calling the handler', async () => {
   for (const [method, path] of [

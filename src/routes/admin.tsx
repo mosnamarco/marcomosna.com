@@ -11,6 +11,7 @@ import { getAdminPageState } from '../lib/admin-auth'
 import { securityHeaders } from '../lib/security-headers'
 import { useState } from 'react'
 import ContentManager from '../components/ContentManager'
+import Turnstile from '../components/Turnstile'
 import { readContent } from '../lib/content-store.server'
 import type { SiteContent } from '../lib/content'
 
@@ -42,7 +43,12 @@ const requireAdmin = createServerFn({ method: 'GET' }).handler(async () => {
           'Content could not be loaded. Check that the content database migration has been applied, then reload this page.'
       }
     }
-    return { adminPage, content, contentError }
+    return {
+      adminPage,
+      content,
+      contentError,
+      siteKey: process.env.TURNSTILE_SITE_KEY?.trim() ?? '',
+    }
   } finally {
     await database.$disconnect()
   }
@@ -72,9 +78,11 @@ export const Route = createFileRoute('/admin')({
 })
 
 function RouteComponent() {
-  const { adminPage, content, contentError } = Route.useRouteContext()
+  const { adminPage, content, contentError, siteKey } = Route.useRouteContext()
   const { error, token } = Route.useSearch()
   const [pending, setPending] = useState(false)
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const [resetKey, setResetKey] = useState(0)
   const [status, setStatus] = useState(
     error ? 'That login link could not be used. Request a new one below.' : '',
   )
@@ -112,14 +120,15 @@ function RouteComponent() {
           aria-busy={pending}
           onSubmit={async (event) => {
             event.preventDefault()
-            if (pending) return
+            if (pending || !turnstileToken) return
             setPending(true)
             setStatus('')
             try {
               const response = await fetch('/api/auth/sign-in/magic-link', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: '{}',
+                body: JSON.stringify({ turnstileToken }),
+                signal: AbortSignal.timeout(20000),
               })
               if (response.ok) {
                 setStatus(
@@ -142,10 +151,25 @@ function RouteComponent() {
               setStatus('Unable to connect. Please try again.')
             } finally {
               setPending(false)
+              setTurnstileToken('')
+              setResetKey((value) => value + 1)
             }
           }}
         >
-          <button type="submit" disabled={pending}>
+          {siteKey ? (
+            <Turnstile
+              siteKey={siteKey}
+              resetKey={resetKey}
+              onToken={setTurnstileToken}
+              action="admin-login"
+            />
+          ) : (
+            <p role="status">
+              Login verification is unavailable. Configure Turnstile before
+              requesting a login link.
+            </p>
+          )}
+          <button type="submit" disabled={pending || !turnstileToken}>
             {pending ? 'Please wait…' : 'Send login link'}
           </button>
           <p id="login-status" role="status">

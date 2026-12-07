@@ -25,11 +25,12 @@ function PrivacyPage() {
         with privacy questions or requests.
       </p>
       <p>
-        <strong>Current form status:</strong> the inquiry form is a preview. Its
-        send button is disabled, and this website does not transmit the
-        information you type into it. Email inquiries are handled through email
-        services. External AI processing is planned; this website does not
-        currently connect the form to an AI API.
+        <strong>Current form status:</strong> submitting the inquiry form sends
+        your email address, selected project type, and message to this site and
+        Resend to deliver a confirmation containing your submitted details and a
+        separate notification to Marco containing those same details. Cloudflare
+        Turnstile verifies submissions to prevent spam. The form does not create
+        an account or send inquiry content to an AI API.
       </p>
 
       <section aria-labelledby="privacy-collection">
@@ -37,8 +38,8 @@ function PrivacyPage() {
         <p>
           If you email me, I receive your email address, the name or signature
           you provide, your message, attachments, and ordinary email metadata.
-          When online inquiries become available, they will collect your email
-          address, selected project type, and project description.
+          Online inquiries collect your email address, selected project type,
+          and project description when you submit the form.
         </p>
         <p>
           I use inquiry information to understand your request, assess whether I
@@ -98,6 +99,15 @@ function PrivacyPage() {
           the information described above. These providers may operate outside
           the Philippines; relevant processing locations and safeguards must be
           considered before introducing new processing.
+        </p>
+        <p>
+          Resend processes the recipient address and inquiry details for email
+          delivery. Cloudflare processes browser and network signals for
+          Turnstile verification, including the client IP used in server-side
+          verification. The application stores keyed hashes of IP addresses,
+          recipient addresses, and verification tokens with rate-limit counters,
+          not inquiry text. Expired counters are cleaned up on subsequent
+          inquiry attempts after 24 hours; email-provider retention is separate.
         </p>
         <p>
           I do not sell inquiry information or share it for unrelated

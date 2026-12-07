@@ -14,6 +14,7 @@ export function createAdminRegistrationOptions(
   allowedEmail: string | undefined,
   sendLoginEmail: (data: { email: string; url: string }) => Promise<void>,
   claimRecovery: (email: string) => Promise<number>,
+  verifyLogin: (token: string, hostname: string) => Promise<boolean>,
 ) {
   return {
     plugins: [
@@ -40,6 +41,19 @@ export function createAdminRegistrationOptions(
             ctx.headers?.get('origin') !== new URL(ctx.context.baseURL).origin
           )
             throw new APIError('FORBIDDEN', { message: 'Invalid origin.' })
+
+          const token = ctx.body?.turnstileToken
+          if (
+            typeof token !== 'string' ||
+            !token ||
+            token.length > 2048 ||
+            !(await verifyLogin(token, new URL(ctx.context.baseURL).hostname))
+          )
+            throw new APIError('FORBIDDEN', {
+              message:
+                'Complete security verification before requesting a login link.',
+            })
+
           const email = allowedEmail?.trim().toLowerCase()
           if (!email || !isAllowedAdminEmail(email, allowedEmail))
             throw new APIError('BAD_REQUEST', {

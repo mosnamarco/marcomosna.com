@@ -23,7 +23,7 @@ export function mapContentImages(
   }
 }
 
-async function uploadImage(file: File): Promise<string> {
+export async function uploadImage(file: File): Promise<string> {
   await checkImageDecodes(file)
   const response = await fetch('/api/media', {
     method: 'POST',

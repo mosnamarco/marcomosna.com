@@ -134,8 +134,15 @@ email constraint: concurrent registrations rely on it to prevent duplicates.
 This restriction applies to the shared Prisma `User` model.
 
 Signed-out visitors to `/admin` see “Send login link”, with no email or password
-fields. The browser sends an empty JSON object; the server chooses the configured
-admin address. New links are single-use, stored hashed, and expire in 15 minutes.
+fields. The browser sends a Turnstile proof; the server chooses the configured
+admin address. Configure the existing `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`
+for the admin hostname before using login. The server requires a fresh, single-use
+proof with the `admin-login` action before consuming the account-wide email allowance;
+inquiry proofs, invalid proofs, and verification failures do not consume it.
+The login button remains disabled until verification succeeds and resets after each
+request. Missing configuration fails closed. Turnstile raises the cost of quota
+exhaustion; an attacker able to obtain valid proofs can still consume the shared quota.
+New links are single-use, stored hashed, and expire in 15 minutes.
 Confirming a valid link creates the first admin account if no users exist, or signs
 in the existing allowed account. Account creation happens only after email ownership
 is proven. Existing password hashes are not used for login; no schema migration is
@@ -219,7 +226,125 @@ npm run format
 npm run check
 ```
 
+## Project inquiry confirmations
+
+The “What can I help you build?” form sends a thank-you email to the submitted
+address through Resend, quoting the selected project type, email, and project
+details. A separate activity notification sends the same details to
+`mmosna.cs@gmail.com`, with the visitor's address as Reply-To. The owner message
+does not use the editable confirmation template or its attachments. The form does
+not create accounts, store inquiry text in the application database, or use AI.
+Inputs are trimmed, control characters
+removed, line endings normalized, and HTML escaped. Custom and disposable email
+domains are accepted; no domain allowlist or disposable-email blocklist is used.
+
+### Editing the confirmation email
+
+In `/admin`, open **Inquiry confirmation email → Edit inquiry email**. Edit the
+subject, then click the rendered message in **Visual editor** to type directly.
+Select text and use bold, italic, underline, headings, lists, links, undo, or redo.
+**Custom HTML** exposes the same message as editable HTML; switching modes keeps
+the content synchronized. Pasted and saved content is sanitized: headings, links,
+lists, tables, images, and supported inline styles are retained. Scripts, forms,
+embeds, stylesheet blocks, and unsupported styles are removed. Uploaded images
+and the automatic inquiry details remain read-only within the message canvas;
+manage images using the controls below it.
+The submitted inquiry and ignore-if-unsolicited notice are always appended;
+plain-text emails retain link destinations and image descriptions. Admin login
+emails are not affected.
+
+Add inline images below the message or downloadable image attachments: up to five
+uploaded images, 5 MB each and 10 MB combined. Images in custom HTML may use HTTPS
+URLs; remotely hosted images are not counted as uploaded attachments. Images stay
+local until **Save email changes**. Saved images are publicly accessible and, like
+other site media, abandoned or replaced uploads are retained for manual cleanup.
+Save failures retain the current draft; stale revisions require reloading, so copy
+any unsaved message before doing so. Successful saves apply to future inquiries.
+
+The dedicated Prisma `EmailTemplate` model maps to `emailtemplate`, keyed by
+`inquiry-confirmation`. It stores the subject, HTML, attachment and inline-image
+metadata, UUID revision, and creation/update timestamps. Atomic revision checks
+prevent one editor overwriting a newer save. Image bytes stay in `MEDIA_BUCKET`;
+no new binding is needed. Apply the additive `20261205000000_email_template`
+migration before saving templates (`npm run db:migrate` for a configured
+development database), and regenerate the Prisma client when updating a checkout.
+Existing deployments must apply this migration to their database before enabling
+template saves; the migration creates a table and does not modify other data.
+
+For compatibility, existing R2 templates at `settings/inquiry-email.json` remain
+readable when no database template exists, including while the table migration
+is pending. The first successful save imports the current template into the
+database; no new template JSON is written to R2. Without a saved template, the
+original confirmation is used. Database outages, storage errors, or missing
+attachments fail delivery rather than silently sending an incomplete custom email.
+Inline images require a publicly reachable site origin to display in a recipient’s
+inbox; local development image URLs cannot be viewed remotely.
+
+During cutover, stop editing through the old deployment and close its admin tabs
+before the first database-backed save. Concurrent editing across old R2-writing
+and new database-writing versions is not supported; revision protection applies
+to editors using the same database store.
+
+### Setup (configure these yourself; never share secret values)
+
+- Reuse `RESEND_API_KEY` and `RESEND_FROM_EMAIL` from login-email configuration.
+  The sender must be verified in Resend; use a production-capable sending domain.
+- Add `TURNSTILE_SITE_KEY` (public site key) and `TURNSTILE_SECRET_KEY` (server-only
+  secret). Only the site key is returned by `GET /api/inquiry`.
+- In Cloudflare Turnstile, select **Non-interactive** widget mode and restrict its
+  hostnames to the deployed site. Non-interactive mode is a dashboard setting,
+  not the invisible widget mode or a client-side option.
+- Keep `BETTER_AUTH_URL` set to the exact site origin, including the port locally.
+  The inquiry endpoint checks that origin plus Turnstile hostname, action
+  `contact-inquiry`, success and token age. For local testing use a separate widget
+  allowing localhost with matching keys; generic dummy verification responses do
+  not bypass hostname/action checks. Never enable `AUTH_ENV=development` in production.
+- Apply `20261204010000_inquiry_rate_limit` to the same database used by Hyperdrive
+  and regenerate Prisma Client. No migration is applied automatically. Keep
+  Hyperdrive query caching disabled, as required by authentication.
+
+Set local values in your ignored runtime environment file and production values
+in Worker variables/secrets. No new packages are required. If configuration,
+verification, database limits, or email delivery fails, the endpoint fails closed
+and does not claim success. The user can still use the direct email link.
+
+### Abuse limits and delivery behavior
+
+Counters live in a separate `inquiryratelimit` table, with atomic PostgreSQL
+upserts inside transactions. They are shared across Worker instances and are not
+affected by authentication counter cleanup. Fixed windows begin with the first
+accepted attempt in each window.
+
+| Scope                             | Limit                               |
+| --------------------------------- | ----------------------------------- |
+| Attempts per IP, before Turnstile | 10 / 10 minutes; 50 / day           |
+| Attempts across the site          | 100 / minute; 2,000 / day           |
+| Sends per IP                      | 3 / 10 minutes; 10 / day            |
+| Sends per recipient               | 1 / 10 minutes; 3 / day             |
+| Sends across the site             | 50 / hour; 200 / day                |
+| Turnstile token reuse             | At most one send claim / 10 minutes |
+
+Production trusts only Cloudflare's injected client IP, not forwarded-IP headers;
+local development shares a single loopback bucket. Recipient/IP/token keys are
+HMAC-hashed with the Turnstile secret. Rotating that secret resets those identities.
+Records older than 24 hours are removed on subsequent rate-limit checks; there is
+no scheduled cleanup. No raw inquiry content is written to the rate-limit table.
+
+Send quota is consumed before contacting Resend, including failed/ambiguous sends,
+and each email receives a distinct token-derived idempotency key. Success requires
+Resend to accept both emails. Partial failures report an error and retain form
+details, although one email may already have been accepted. A new submission uses
+a new token and can send another pair; no automatic delivery retry is performed.
+A `429` response includes
+`Retry-After`. The client renews Turnstile after each submission and retains fields
+on failure. Provider acceptance does not guarantee inbox delivery. No live test
+emails are sent by the automated tests; Turnstile and Resend are mocked there.
+
 ## Admin content manager
+
+Settings use Hero, Projects, and Email tabs. Drafts remain intact when switching
+tabs; each tab saves only its own settings. Arrow keys, Home, and End move between
+tabs; Enter or Space opens the focused tab. A dot marks unsaved changes.
 
 The admin page edits the homepage portrait (image upload, description, and caption)
 and selected projects, including their previews, links, technology icons, and order.

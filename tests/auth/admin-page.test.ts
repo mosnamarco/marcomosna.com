@@ -12,6 +12,7 @@ import { securityHeaders } from '../../src/lib/security-headers.ts'
 import { defaultContent } from '../../src/data/default-content.ts'
 import * as contentHelpers from '../../src/lib/content.ts'
 import * as mediaHelpers from '../../src/lib/media.ts'
+import * as adminContent from '../../src/lib/admin-content.ts'
 import * as stagedImages from '../../src/lib/staged-images.ts'
 
 function loadComponent(
@@ -170,6 +171,8 @@ test('Portrait: configured images retain their description and reserved dimensio
 })
 
 const contentManagerImports = {
+  './SettingsTabs': loadComponent('SettingsTabs', {}),
+  '../lib/admin-content': adminContent,
   react: React,
   '@tanstack/react-router': { useBlocker: () => {} },
   '../lib/media': mediaHelpers,
@@ -185,6 +188,8 @@ const contentManagerImports = {
     'motion/react': Motion,
   }),
   './SectionDivider': loadComponent('SectionDivider', {}),
+  './InquiryEmailEditor': () =>
+    React.createElement('section', null, 'Inquiry confirmation email'),
   './ProjectCard': loadComponent('ProjectCard', {
     './FallbackImage': loadComponent('FallbackImage', { react: React }),
   }),
@@ -212,7 +217,10 @@ test('Content manager: block dirty internal navigation, allow confirmation, and 
           useState: (initial: unknown) => [
             stateIndex++ === 1
               ? dirty
-                ? 'different'
+                ? {
+                    ...defaultContent,
+                    header: { ...defaultContent.header, alt: 'different' },
+                  }
                 : initial
               : stateIndex === 3
                 ? pending
@@ -311,6 +319,7 @@ function renderPage(adminPage: string, error?: string, token?: string) {
     '../lib/security-headers': { securityHeaders },
     '../lib/content-store.server': {},
     '../components/ContentManager': ContentManager,
+    '../components/Turnstile': loadComponent('Turnstile', { react: React }),
   }
   runInNewContext(outputText, {
     exports: {},
@@ -337,6 +346,7 @@ test('Admin page: existing accounts render login and recovery without registrati
   const html = renderPage(state, 'token_expired')
   assert.match(html, /<form/)
   assert.match(html, /Send login link/)
+  assert.match(html, /<button[^>]*disabled=""[^>]*>Send login link/)
   assert.match(html, /That login link could not be used/)
   assert.doesNotMatch(html, /<input/)
   assert.doesNotMatch(html, /type="password"/)
@@ -352,15 +362,18 @@ test('Admin page: first login uses email and authenticated admins see no login f
   assert.doesNotMatch(renderPage('login'), /<input/)
   const html = renderPage('admin')
   assert.doesNotMatch(html, /Send login link/)
-  assert.match(html, /Content manager/)
-  assert.match(html, /Save changes/)
+  assert.match(html, /Site settings/)
+  assert.match(html, /Save hero/)
   assert.match(html, /SalesThread — AI sales coaching/)
   assert.match(html, /role="group" aria-labelledby="header-image-label"/)
   assert.match(html, /id="header-image" type="file"/)
   assert.doesNotMatch(html, /Icon URL|Image URL|Preview image URL/)
   assert.match(html, /role="status"/)
-  assert.match(html, /<aside[^>]+aria-labelledby="content-preview-heading"/)
-  assert.match(html, /id="content-preview-heading"/)
+  assert.match(
+    html,
+    /<aside[^>]+aria-labelledby="content-preview-heading-hero"/,
+  )
+  assert.match(html, /id="content-preview-heading-hero"/)
 })
 
 test('Admin page: emailed tokens require an explicit POST confirmation', () => {

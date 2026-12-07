@@ -40,8 +40,11 @@ function LegalPage() {
           examples describe past work and do not guarantee future results.
         </p>
         <p>
-          The online inquiry form is currently a preview and does not send
-          submissions. Please use the email link to contact me.
+          The online inquiry form sends a confirmation email containing your
+          submitted details and notifies Marco with those details. It does not
+          create an account or guarantee project acceptance. Security
+          verification and rate limits apply. You can also use the email link to
+          contact me directly.
         </p>
       </section>
 

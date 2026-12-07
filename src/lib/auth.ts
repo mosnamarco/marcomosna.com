@@ -6,6 +6,7 @@ import { getAuthBaseURL } from './auth-url'
 import { createAdminRegistrationOptions } from './admin-registration'
 import { createLoginEmailSender } from './verification-email'
 import { claimRecoveryRequest } from './admin-recovery'
+import { verifyInquiryToken } from './inquiry-delivery'
 
 export function createAuth(database: PrismaClient) {
   return betterAuth({
@@ -23,6 +24,18 @@ export function createAuth(database: PrismaClient) {
             ),
           email,
         ),
+      async (token, hostname) => {
+        const secret = process.env.TURNSTILE_SECRET_KEY?.trim()
+        if (!secret) return false
+        return verifyInquiryToken(
+          secret,
+          token,
+          '',
+          hostname,
+          fetch,
+          'admin-login',
+        )
+      },
     ),
     database: prismaAdapter(database, {
       provider: 'postgresql',

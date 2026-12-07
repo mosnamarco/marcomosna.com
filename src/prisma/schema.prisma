@@ -129,3 +129,26 @@ model Project {
   @@index([position])
   @@map("project")
 }
+
+model InquiryRateLimit {
+  id          Int    @id @default(autoincrement())
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@index([lastRequest])
+  @@map("inquiryratelimit")
+}
+
+model EmailTemplate {
+  key          String   @id @db.VarChar(80)
+  subject      String   @db.VarChar(200)
+  html         String   @db.Text
+  attachments  Json     @default("[]")
+  inlineImages Json     @default("[]")
+  revision     String   @default(uuid()) @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  @@map("emailtemplate")
+}

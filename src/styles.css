@@ -13,6 +13,59 @@
   box-sizing: border-box;
 }
 
+.email-editor {
+  margin-top: 0;
+}
+
+.email-editor > .inquiry-form {
+  max-width: 900px;
+}
+
+.email-toolbar,
+.email-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.email-link-row input {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #aaa;
+}
+
+.email-image-row {
+  display: grid;
+  gap: 12px;
+  padding-block: 16px;
+  border-bottom: 1px solid #ddd;
+  overflow-wrap: anywhere;
+}
+
+.email-image-row img {
+  max-width: 100%;
+  height: auto;
+}
+
+.email-preview {
+  width: 100%;
+  height: 360px;
+  border: 1px solid #aaa;
+  background: white;
+}
+
+.email-message-editor {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.content-manager .email-toolbar button[aria-pressed='true'] {
+  background: #ffab00;
+  border-color: #111;
+}
+
 html,
 body {
   min-height: 100%;
@@ -828,6 +881,47 @@ a.project-link:focus-visible {
   font-size: 15px;
 }
 
+.inquiry-success {
+  align-self: start;
+  padding-block: 32px;
+}
+
+.inquiry-success h3 {
+  margin: 0 0 16px;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.inquiry-success p {
+  margin: 0 0 16px;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.inquiry-success .inquiry-success-note {
+  color: #666;
+}
+
+.inquiry-success button {
+  min-height: 44px;
+  margin-top: 16px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: #000;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.inquiry-success :focus-visible {
+  outline: 2px solid #212121;
+  outline-offset: 4px;
+}
+
 .inquiry-form fieldset {
   margin: 0 0 28px;
   padding: 0;
@@ -1005,6 +1099,10 @@ a.project-link:focus-visible {
   font-size: 14px;
 }
 
+#inquiry-privacy {
+  color: #666;
+}
+
 .policy-page a,
 #inquiry-privacy a {
   text-decoration: underline;
@@ -1026,16 +1124,16 @@ a.project-link:focus-visible {
 }
 
 .content-manager {
-  width: min(1280px, calc(100% - 64px));
-  padding-block: 64px 96px;
-  margin-bottom: 32px;
+  width: min(1120px, calc(100% - 64px));
+  padding-block: 32px 48px;
+  margin-bottom: 20px;
   font-size: 14px;
   line-height: 1.4;
 }
 
 .content-manager h1 {
-  margin-block: 8px 16px;
-  font-size: 28px;
+  margin-block: 4px 8px;
+  font-size: 24px;
   line-height: 1.1;
 }
 
@@ -1070,7 +1168,7 @@ a.project-link:focus-visible {
 }
 
 .content-manager .content-intro {
-  margin-bottom: 32px;
+  margin-bottom: 20px;
 }
 
 .content-help {
@@ -1082,7 +1180,7 @@ a.project-link:focus-visible {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   align-items: start;
-  gap: 32px;
+  gap: 24px;
 }
 
 .content-workspace > * {
@@ -1091,16 +1189,14 @@ a.project-link:focus-visible {
 
 .content-group,
 .content-save-bar {
-  padding: 32px;
+  padding: 20px;
   border: 1px solid rgb(85 85 85 / 20%);
-  background: rgb(255 255 255 / 88%);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  background: #fff;
 }
 
 .content-manager .section-divider {
   width: 100%;
-  margin-block: 0 32px;
+  margin-block: 0 16px;
 }
 
 .content-manager .section-divider h2 {
@@ -1121,22 +1217,22 @@ a.project-link:focus-visible {
 
 .content-manager .inquiry-form > input,
 .content-manager .inquiry-form textarea {
-  min-height: 48px;
-  padding: 16px;
+  min-height: 44px;
+  padding: 12px;
   margin-bottom: 16px;
-  background: rgb(255 255 255 / 80%);
+  background: #fff;
 }
 
 .content-manager .inquiry-form textarea {
-  min-height: 128px;
+  min-height: 96px;
 }
 
 .content-manager .inquiry-form fieldset:not(.content-fields) {
-  margin-bottom: 32px;
+  margin-bottom: 20px;
 }
 
 .content-projects-section {
-  margin-top: 32px;
+  margin-top: 0;
 }
 
 .content-project-list {
@@ -1148,7 +1244,7 @@ a.project-link:focus-visible {
 }
 
 .content-project.content-group {
-  padding: 16px;
+  padding: 12px;
 }
 
 .content-project-heading {
@@ -1203,8 +1299,8 @@ a.project-link:focus-visible {
 }
 
 .content-manager button {
-  min-height: 48px;
-  padding: 16px;
+  min-height: 44px;
+  padding: 12px;
 }
 
 .content-manager button.content-secondary {
@@ -1225,7 +1321,7 @@ a.project-link:focus-visible {
 }
 
 .content-manager summary {
-  min-height: 48px;
+  min-height: 44px;
   margin-top: 8px;
   padding-block: 16px;
   font-weight: 700;
@@ -1262,12 +1358,12 @@ a.project-link:focus-visible {
 
 .content-remove {
   margin-block: 16px;
-  padding: 16px;
+  padding: 12px;
   border-left: 2px solid #212121;
 }
 
 .content-save-bar {
-  margin-top: 32px;
+  margin-top: 16px;
 }
 
 .content-manager .content-save-bar p {
@@ -1275,7 +1371,7 @@ a.project-link:focus-visible {
   color: #555;
 }
 
-.content-manager #content-status {
+.content-manager [id^='content-status-'] {
   margin-top: 16px;
 }
 
@@ -1293,10 +1389,10 @@ a.project-link:focus-visible {
 .content-manager button.image-paste-area {
   min-width: 0;
   width: 100%;
-  min-height: 64px;
-  padding: 16px;
+  min-height: 44px;
+  padding: 12px;
   border: 1px dashed #777;
-  background: rgb(255 255 255 / 88%);
+  background: #fff;
   color: #555;
   font-size: 12px;
   font-weight: 400;
@@ -1341,14 +1437,14 @@ a.project-link:focus-visible {
 
 .content-live-preview {
   position: sticky;
-  top: 32px;
+  top: 16px;
   max-height: calc(100dvh - 64px);
   overflow-y: auto;
   scrollbar-gutter: stable;
 }
 
 .content-preview-heading {
-  margin-bottom: 32px;
+  margin-bottom: 20px;
   padding-bottom: 16px;
   border-bottom: 1px solid #ccc;
 }
@@ -1413,7 +1509,7 @@ a.project-link:focus-visible {
 
 .content-preview-project .project-placeholder {
   gap: 16px;
-  padding: 32px;
+  padding: 20px;
 }
 
 @media (max-width: 960px) {
@@ -1436,7 +1532,7 @@ a.project-link:focus-visible {
 
   .content-group,
   .content-save-bar {
-    padding: 16px;
+    padding: 12px;
   }
 
   .content-technology {
@@ -1456,4 +1552,48 @@ a.project-link:focus-visible {
   .content-save-bar > button {
     width: 100%;
   }
+}
+
+.settings-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid #ccc;
+}
+.content-manager .settings-tabs button {
+  position: relative;
+  min-width: 80px;
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: #fff;
+  color: #555;
+  font: inherit;
+  font-weight: 700;
+}
+.content-manager .settings-tabs button[aria-selected='true'] {
+  border-bottom-color: #ffab00;
+  color: #000;
+}
+.settings-dirty-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  background: #555;
+  border-radius: 50%;
+}
+.settings-panel {
+  padding-top: 20px;
+}
+.settings-panel[hidden] {
+  display: none;
+}
+.settings-panel:focus-visible {
+  outline: 2px solid #212121;
+  outline-offset: 4px;
+}
+.content-manager .content-save-bar {
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid #ccc;
 }
