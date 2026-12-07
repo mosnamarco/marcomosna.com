@@ -15,8 +15,10 @@ function configuration() {
   const secret = process.env.TURNSTILE_SECRET_KEY?.trim()
   const apiKey = process.env.RESEND_API_KEY?.trim()
   const from = process.env.RESEND_FROM_EMAIL?.trim()
-  if (!siteKey || !secret || !apiKey || !from) return null
-  return { siteKey, secret, apiKey, from }
+  const notificationRecipient = process.env.NOTIFICATION_RECIPIENT?.trim()
+  if (!siteKey || !secret || !apiKey || !from || !notificationRecipient)
+    return null
+  return { siteKey, secret, apiKey, from, notificationRecipient }
 }
 const unavailable = () =>
   Response.json(
@@ -69,16 +71,21 @@ export const Route = createFileRoute('/api/inquiry')({
             },
             verify: (token, remoteIp, hostname) =>
               verifyInquiryToken(config.secret, token, remoteIp, hostname),
-            send: createInquirySender(config.apiKey, config.from, {
-              loadTemplate: () => {
-                database ??= createDb(env.HYPERDRIVE.connectionString)
-                return readEmailTemplate(database, env.MEDIA_BUCKET)
+            send: createInquirySender(
+              config.apiKey,
+              config.from,
+              config.notificationRecipient,
+              {
+                loadTemplate: () => {
+                  database ??= createDb(env.HYPERDRIVE.connectionString)
+                  return readEmailTemplate(database, env.MEDIA_BUCKET)
+                },
+                bucket: env.MEDIA_BUCKET,
+                origin: new URL(
+                  getAuthBaseURL(process.env.BETTER_AUTH_URL, !development),
+                ).origin,
               },
-              bucket: env.MEDIA_BUCKET,
-              origin: new URL(
-                getAuthBaseURL(process.env.BETTER_AUTH_URL, !development),
-              ).origin,
-            }),
+            ),
           })
         } catch {
           return unavailable()

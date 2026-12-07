@@ -44,6 +44,7 @@ export async function verifyInquiryToken(
 export function createInquirySender(
   apiKey: string,
   from: string,
+  notificationRecipient: string | null | undefined,
   options?: {
     bucket: MediaBucket | undefined
     origin: string
@@ -52,6 +53,8 @@ export function createInquirySender(
 ) {
   const resend = new Resend(apiKey)
   return async (input: Inquiry, idempotencyKey: string) => {
+    const recipient = notificationRecipient?.trim()
+    if (!recipient) throw new Error('Inquiry notifications are not configured')
     const template = options ? await options.loadTemplate() : null
     const attachments: { filename: string; content: Buffer }[] = []
     let total = 0
@@ -93,7 +96,7 @@ export function createInquirySender(
       resend.emails.send(
         {
           from,
-          to: 'mmosna.cs@gmail.com',
+          to: recipient,
           replyTo: input.email,
           ...ownerInquiryEmail(input),
         },

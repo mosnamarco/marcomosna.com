@@ -8,6 +8,7 @@ import { getAuthBaseURL } from '../../src/lib/auth-url.ts'
 function route(config: Record<string, string>, development = false) {
   let calls = 0
   let received: any
+  let notificationRecipient: string | undefined
   const imports: Record<string, unknown> = {
     '@tanstack/react-router': {
       createFileRoute: () => (options: unknown) => options,
@@ -38,7 +39,14 @@ function route(config: Record<string, string>, development = false) {
       },
     },
     '../lib/inquiry-delivery': {
-      createInquirySender: () => async () => {},
+      createInquirySender: (
+        _apiKey: string,
+        _from: string,
+        recipient: string,
+      ) => {
+        notificationRecipient = recipient
+        return async () => {}
+      },
       verifyInquiryToken: async () => true,
     },
   }
@@ -65,6 +73,7 @@ function route(config: Record<string, string>, development = false) {
   return {
     handlers: moduleExports.Route.server.handlers,
     received: () => received,
+    notificationRecipient: () => notificationRecipient,
     calls: () => calls,
   }
 }
@@ -74,6 +83,7 @@ test('Inquiry route: expose only the site key and never trust forwarded IP heade
     TURNSTILE_SECRET_KEY: 'private-key',
     RESEND_API_KEY: 'private-resend',
     RESEND_FROM_EMAIL: 'hello@example.com',
+    NOTIFICATION_RECIPIENT: '  owner@example.com  ',
     BETTER_AUTH_URL: 'https://example.com',
   }
   const app = route(config)
@@ -89,6 +99,7 @@ test('Inquiry route: expose only the site key and never trust forwarded IP heade
   })
   await app.handlers.POST({ request: req })
   assert.equal(app.received().ip, '')
+  assert.equal(app.notificationRecipient(), 'owner@example.com')
   Object.defineProperty(req, 'cf', { value: { colo: 'TEST' } })
   await app.handlers.POST({ request: req })
   assert.equal(app.received().ip, '192.0.2.1')
@@ -104,4 +115,15 @@ test('Inquiry route: expose only the site key and never trust forwarded IP heade
   })
   assert.equal(local.received().ip, '127.0.0.1')
   assert.equal(route({}).handlers.GET().status, 503)
+  for (const recipient of [undefined, '', ' \n\t']) {
+    const missing = { ...config }
+    if (recipient === undefined)
+      delete (missing as Partial<typeof config>).NOTIFICATION_RECIPIENT
+    else missing.NOTIFICATION_RECIPIENT = recipient
+    const disabled = route(missing)
+    assert.equal(disabled.handlers.GET().status, 503)
+    assert.equal((await disabled.handlers.POST({ request: req })).status, 503)
+    assert.equal(disabled.received(), undefined)
+    assert.equal(disabled.calls(), 0)
+  }
 })

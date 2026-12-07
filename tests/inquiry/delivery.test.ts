@@ -7,6 +7,31 @@ import {
   verifyInquiryToken,
 } from '../../src/lib/inquiry-delivery.ts'
 
+test('Resend: missing, null, empty and whitespace notification recipients send neither email', async (t) => {
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => {
+    throw new Error('Unexpected provider access')
+  })
+  for (const recipient of [undefined, null, '', '  \n\t']) {
+    await assert.rejects(
+      createInquirySender(
+        'fake-key',
+        'hello@example.com',
+        recipient,
+      )(
+        {
+          email: 'visitor@example.com',
+          projectType: 'A website from scratch',
+          projectDetails: 'Hello',
+          token: 'proof',
+        },
+        'test-key',
+      ),
+      /not configured/,
+    )
+  }
+  assert.equal(fetchMock.mock.callCount(), 0)
+})
+
 test('Owner notification: Manila date, selected type and full details without confirmation copy', () => {
   const input = {
     projectType: 'A website from scratch',
@@ -36,7 +61,7 @@ test('Resend: either recipient failing or returning no delivery ID prevents succ
     projectDetails: 'Project details',
     token: 'proof',
   }
-  for (const recipient of [input.email, 'mmosna.cs@gmail.com']) {
+  for (const recipient of [input.email, 'owner@example.com']) {
     for (const failure of ['network', 'provider', 'missing-id']) {
       const attempted: string[] = []
       const mock = t.mock.method(
@@ -60,13 +85,14 @@ test('Resend: either recipient failing or returning no delivery ID prevents succ
       )
       try {
         await assert.rejects(
-          createInquirySender('fake-key', 'hello@example.com')(
-            input,
-            'stable-key',
-          ),
+          createInquirySender(
+            'fake-key',
+            'hello@example.com',
+            'owner@example.com',
+          )(input, 'stable-key'),
           { message: 'Inquiry emails could not be sent' },
         )
-        assert.deepEqual(attempted.sort(), ['mmosna.cs@gmail.com', input.email])
+        assert.deepEqual(attempted.sort(), ['owner@example.com', input.email])
       } finally {
         mock.mock.restore()
       }
@@ -163,7 +189,7 @@ test('Resend: saved template and actual image attachment bytes are sent', async 
         assert.equal(body.attachments[0].filename, 'example.png')
         assert.equal(body.attachments[0].content, 'AQID')
       } else {
-        assert.equal(body.to, 'mmosna.cs@gmail.com')
+        assert.equal(body.to, 'owner@example.com')
         assert.match(body.subject, /^Inquiry - Website - \d{4}-\d{2}-\d{2}$/)
         assert.doesNotMatch(body.html, /Custom body/)
         assert.equal(body.attachments, undefined)
@@ -189,11 +215,16 @@ test('Resend: saved template and actual image attachment bytes are sent', async 
             },
     put: async () => null,
   }
-  const send = createInquirySender('fake-key', 'hello@example.com', {
-    bucket,
-    loadTemplate: async () => template,
-    origin: 'https://example.com',
-  })
+  const send = createInquirySender(
+    'fake-key',
+    'hello@example.com',
+    'owner@example.com',
+    {
+      bucket,
+      loadTemplate: async () => template,
+      origin: 'https://example.com',
+    },
+  )
   const input = {
     email: 'person@example.com',
     projectType: 'Website',
@@ -215,7 +246,7 @@ test('Resend: separate visitor and owner messages, escaped details, stable disti
     async (_url: unknown, options: RequestInit) => {
       const body = JSON.parse(options.body as string)
       recipients.push(body.to)
-      const owner = body.to === 'mmosna.cs@gmail.com'
+      const owner = body.to === 'owner@example.com'
       assert.ok(owner || body.to === 'person@vouris.com')
       assert.equal(body.from, 'hello@example.com')
       assert.equal(body.cc, undefined)
@@ -244,7 +275,11 @@ test('Resend: separate visitor and owner messages, escaped details, stable disti
       )
     },
   )
-  const send = createInquirySender('fake-test-key', 'hello@example.com')
+  const send = createInquirySender(
+    'fake-test-key',
+    'hello@example.com',
+    'owner@example.com',
+  )
   const input = {
     email: 'person@vouris.com',
     projectType: 'A website from scratch',
@@ -253,7 +288,7 @@ test('Resend: separate visitor and owner messages, escaped details, stable disti
   }
   await send(input, 'inquiry-test')
   assert.deepEqual(recipients.sort(), [
-    'mmosna.cs@gmail.com',
+    'owner@example.com',
     'person@vouris.com',
   ])
   fail = true

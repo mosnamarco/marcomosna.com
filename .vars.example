@@ -1,17 +1,37 @@
 # Copy this file to `.dev.vars` for local development and fill in your own values.
-# Connection string for PostgreSQL.
-# Requires PostgreSQL >= 15.
+# Example values only. Keep real credentials out of this file and version control.
+# Configure production variables/secrets separately in Cloudflare.
 
+# Prisma CLI connection; must target the same database/schema as Hyperdrive.
 DATABASE_URL="postgresql://user:password@localhost:5432/mydb"
-# Generate a unique random secret before enabling authentication. Never commit it.
+# The Worker uses HYPERDRIVE, not DATABASE_URL. Before starting local development,
+# export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE in your shell
+# with your local database URL. Setting DATABASE_URL here does not configure it.
+
+# Authentication: generate a unique random secret of at least 32 characters.
 BETTER_AUTH_SECRET=
-# Use your public HTTPS URL in production.
+# Exact browser origin, including the local port; use public HTTPS in production.
 BETTER_AUTH_URL=http://localhost:5173
+# Local development only. Use production (never development) when deployed.
 AUTH_ENV=development
 
-# Email sending provider
+# Email sending provider: replace the sender with a Resend-verified address.
 RESEND_API_KEY=
-RESEND_FROM_EMAIL=Admin <admin@example.com>
+RESEND_FROM_EMAIL="Admin <admin@example.com>"
 
-# Admin panel config
+# Only this address can receive admin login links and access the admin panel.
 ALLOWED_EMAIL_LOGIN=owner@example.com
+
+# Required owner inbox for inquiry notifications; no hard-coded fallback.
+# Independent of the admin login address. Visitor confirmations go to the visitor.
+NOTIFICATION_RECIPIENT=owner@example.com
+
+# Required for both admin login and contact inquiries.
+# Use a Non-interactive Turnstile widget allowing the site's hostname.
+# Use separate localhost-enabled keys for development. Only the site key is public.
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
+
+# HYPERDRIVE and MEDIA_BUCKET are service bindings in wrangler.jsonc, not strings
+# to add here. Disable Hyperdrive query caching and apply the database migrations.
+# MEDIA_BUCKET stores uploaded images/attachments; email templates live in Prisma.
