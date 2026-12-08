@@ -25,7 +25,38 @@ export default function SelectedWork({
           selected client work.
         </Link>
       </SectionDivider>
-      <div className="project-grid">
+      <p id="work-scroll-help" className="project-scroll-help">
+        Scroll or swipe to explore. Use the arrow keys when focused.
+      </p>
+      <div
+        className="project-carousel"
+        role="region"
+        aria-label="Client projects"
+        aria-describedby="work-scroll-help"
+        tabIndex={0}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return
+          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key))
+            return
+          event.preventDefault()
+          const track = event.currentTarget
+          const card = track.firstElementChild
+          if (!card) return
+          const step =
+            card.getBoundingClientRect().width +
+            parseFloat(getComputedStyle(track).columnGap)
+          track.scrollTo({
+            left:
+              event.key === 'Home'
+                ? 0
+                : event.key === 'End'
+                  ? track.scrollWidth
+                  : track.scrollLeft +
+                    (event.key === 'ArrowRight' ? step : -step),
+            behavior: 'instant',
+          })
+        }}
+      >
         {projects.map((project) => (
           <ProjectCard key={project.id} {...projectCardProps(project)} />
         ))}

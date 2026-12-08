@@ -47,21 +47,26 @@ export default function ProjectCard({
         ) : (
           <span className="project-link">{link.label}</span>
         )}
-        <ul className="project-stack" aria-label="Technology stack">
-          {technologies.map(({ name, icon }) => (
-            <li key={name} title={name}>
-              <FallbackImage
-                src={icon}
-                alt={name}
-                width={22}
-                height={22}
-                loading="lazy"
-                fallback={<span>{name}</span>}
-              />
-            </li>
-          ))}
-        </ul>
       </div>
+      {technologies.length > 0 && (
+        <details className="project-tools">
+          <summary>show tools used</summary>
+          <ul className="project-stack" aria-label="Technology stack">
+            {technologies.map(({ name, icon }) => (
+              <li key={name} title={name}>
+                <FallbackImage
+                  src={icon}
+                  alt={name}
+                  width={22}
+                  height={22}
+                  loading="lazy"
+                  fallback={<span>{name}</span>}
+                />
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <h3>{title}</h3>
       <p>{summary}</p>
       <p>{contribution}</p>
