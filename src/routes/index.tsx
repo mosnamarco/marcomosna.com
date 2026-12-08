@@ -110,13 +110,13 @@ function App() {
               {content.header.caption && (
                 <figcaption>{content.header.caption}</figcaption>
               )}
-              <PortraitImage
-                src={content.header.imageUrl}
-                alt={content.header.imageAlt}
-              />
-              <div className="hero-name">
-                <span className="z-1">MARCO D.</span> MOSNA
+              <div className="hero-photo-container">
+                <PortraitImage
+                  src={content.header.imageUrl}
+                  alt={content.header.imageAlt}
+                />
               </div>
+              <div className="hero-name">MARCO D. MOSNA</div>
             </motion.figure>
 
             <motion.div
