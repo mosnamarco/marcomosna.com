@@ -4,13 +4,13 @@ import { handleAdminAuthRequest } from '../../src/lib/admin-registration.ts'
 
 test('Auth headers protect success, redirects, denials, and failures', async () => {
   for (const [path, method, origin, status] of [
-    ['sign-in/magic-link', 'POST', 'http://localhost:5173', 200],
+    ['sign-in/email', 'POST', 'http://localhost:5173', 200],
     ['sign-out', 'POST', 'http://localhost:5173', 404],
-    ['magic-link/verify', 'GET', '', 303],
-    ['magic-link/verify?token=example', 'GET', '', 303],
-    ['magic-link/verify?token=example', 'POST', 'https://other.example', 403],
-    ['sign-in/magic-link', 'POST', 'http://localhost:5173', 500],
-    ['sign-in/magic-link', 'POST', 'http://localhost:5173', 503],
+    ['magic-link/verify', 'GET', '', 404],
+    ['magic-link/verify?token=example', 'GET', '', 404],
+    ['reset-password', 'POST', 'https://other.example', 403],
+    ['sign-in/email', 'POST', 'http://localhost:5173', 500],
+    ['sign-in/email', 'POST', 'http://localhost:5173', 503],
   ] as const) {
     const response = await handleAdminAuthRequest(
       new Request(`http://localhost:5173/api/auth/${path}`, {

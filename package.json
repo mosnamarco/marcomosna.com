@@ -1,7 +1,7 @@
 {
   "name": "marcomosnacom",
   "packageManager": "npm@11.19.1",
-  "version": "5.0.0",
+  "version": "6.0.0",
   "private": true,
   "type": "module",
   "imports": {
@@ -25,6 +25,7 @@
     "db:studio": "node --env-file=.dev.vars ./node_modules/prisma/build/index.js studio"
   },
   "dependencies": {
+    "@better-auth/infra": "^0.4.35",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@tailwindcss/vite": "^4.1.18",

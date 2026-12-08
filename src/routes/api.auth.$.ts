@@ -6,6 +6,8 @@ import { createDb } from '../prisma/db'
 
 async function handle({ request }: { request: Request }) {
   return handleAdminAuthRequest(request, async (authRequest) => {
+    if (!process.env.BETTER_AUTH_API_KEY?.trim())
+      throw new Error('Authentication security is not configured')
     const database = createDb(env.HYPERDRIVE.connectionString)
     try {
       return await createAuth(database).handler(authRequest)

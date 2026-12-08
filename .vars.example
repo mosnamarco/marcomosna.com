@@ -10,6 +10,8 @@ DATABASE_URL="postgresql://user:password@localhost:5432/mydb"
 
 # Authentication: generate a unique random secret of at least 32 characters.
 BETTER_AUTH_SECRET=
+# Better Auth Infrastructure key: required for Sentinel on auth submissions.
+BETTER_AUTH_API_KEY=
 # Exact browser origin, including the local port; use public HTTPS in production.
 BETTER_AUTH_URL=http://localhost:5173
 # Local development only. Use production (never development) when deployed.
@@ -19,14 +21,14 @@ AUTH_ENV=development
 RESEND_API_KEY=
 RESEND_FROM_EMAIL="Admin <admin@example.com>"
 
-# Only this address can receive admin login links and access the admin panel.
+# Only this address can receive admin password setup links and access the admin panel.
 ALLOWED_EMAIL_LOGIN=owner@example.com
 
 # Required owner inbox for inquiry notifications; no hard-coded fallback.
 # Independent of the admin login address. Visitor confirmations go to the visitor.
 NOTIFICATION_RECIPIENT=owner@example.com
 
-# Required for both admin login and contact inquiries.
+# Required for contact inquiries. Admin authentication uses Sentinel.
 # Use a Non-interactive Turnstile widget allowing the site's hostname.
 # Use separate localhost-enabled keys for development. Only the site key is public.
 TURNSTILE_SITE_KEY=

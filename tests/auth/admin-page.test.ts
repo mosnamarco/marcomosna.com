@@ -319,7 +319,9 @@ function renderPage(adminPage: string, error?: string, token?: string) {
     '../lib/security-headers': { securityHeaders },
     '../lib/content-store.server': {},
     '../components/ContentManager': ContentManager,
-    '../components/Turnstile': loadComponent('Turnstile', { react: React }),
+    '../components/AdminAuthForm': loadComponent('AdminAuthForm', {
+      react: React,
+    }),
   }
   runInNewContext(outputText, {
     exports: {},
@@ -336,30 +338,21 @@ function renderPage(adminPage: string, error?: string, token?: string) {
     {
       ...securityHeaders,
       'Cache-Control': 'private, no-store',
+      'Referrer-Policy': 'no-referrer',
     },
   )
   return renderToStaticMarkup(React.createElement(route.component))
 }
 
-test('Admin page: existing accounts render login and recovery without registration', () => {
-  const state = getAdminPageState(undefined, 'owner@example.com', false)
-  const html = renderPage(state, 'token_expired')
-  assert.match(html, /<form/)
-  assert.match(html, /Send login link/)
-  assert.match(html, /<button[^>]*disabled=""[^>]*>Send login link/)
-  assert.match(html, /That login link could not be used/)
-  assert.doesNotMatch(html, /<input/)
-  assert.doesNotMatch(html, /type="password"/)
-  assert.doesNotMatch(html, /Create account/)
-  assert.match(
-    renderPage(getAdminPageState(undefined, 'owner@example.com')),
-    /Send login link/,
-  )
+test('Admin page: password login offers verified setup without public registration', () => {
+  const html = renderPage('login')
+  assert.match(html, /type="email"/)
+  assert.match(html, /type="password"/)
+  assert.match(html, /First time or forgot password/)
+  assert.doesNotMatch(html, /Send login link|Create account/)
 })
 
-test('Admin page: first login uses email and authenticated admins see no login form', () => {
-  assert.match(renderPage('login'), /Send login link/)
-  assert.doesNotMatch(renderPage('login'), /<input/)
+test('Admin page: authenticated admin sees content', () => {
   const html = renderPage('admin')
   assert.doesNotMatch(html, /Send login link/)
   assert.match(html, /Site settings/)
@@ -376,14 +369,174 @@ test('Admin page: first login uses email and authenticated admins see no login f
   assert.match(html, /id="content-preview-heading-hero"/)
 })
 
-test('Admin page: emailed tokens require an explicit POST confirmation', () => {
-  const html = renderPage('login', undefined, 'test-only-token')
-  assert.match(html, /Confirm admin login/)
-  assert.match(html, /method="post"/)
-  assert.match(
-    html,
-    /action="\/api\/auth\/magic-link\/verify\?token=test-only-token"/,
-  )
-  assert.match(html, />Log in<\/button>/)
-  assert.doesNotMatch(html, /Send login link|type="password"/)
+test('Admin page: emailed token opens password form without automatic submission', () => {
+  for (const state of ['login', 'admin']) {
+    const html = renderPage(state, undefined, 'test-only-token')
+    assert.match(html, /Set your admin password/)
+    assert.match(html, /Confirm password/)
+    assert.match(html, /Save password/)
+    assert.doesNotMatch(html, /magic-link|test-only-token/)
+  }
+})
+
+test('Password form scrubs bearer URL before Sentinel loads and rejects mismatched passwords locally', async () => {
+  for (const matches of [false, true]) {
+    const events: string[] = []
+    const Form = loadComponent(
+      'AdminAuthForm',
+      {
+        react: { ...React, useState: (value: unknown) => [value, () => {}] },
+        '../lib/auth-client': {
+          authClient: {
+            resetPassword: async (body: { token: string }) => {
+              events.push('client')
+              assert.equal(body.token, 'test-token')
+              return { data: {}, error: null }
+            },
+          },
+        },
+      },
+      {
+        FormData: class {
+          get(key: string) {
+            return key === 'password' || matches
+              ? 'a-long-test-password'
+              : 'mismatch'
+          }
+        },
+        window: {
+          history: {
+            state: {},
+            replaceState: (_state: unknown, _title: string, url: string) => {
+              assert.equal(url, '/admin')
+              events.push('scrub')
+            },
+          },
+          location: { replace: () => events.push('redirect') },
+        },
+      },
+    ) as React.FunctionComponent<any>
+    const tree = Form({ token: 'test-token' }) as React.ReactElement<{
+      children: React.ReactNode
+    }>
+    const form = React.Children.toArray(tree.props.children).find(
+      (child) => React.isValidElement(child) && child.type === 'form',
+    ) as React.ReactElement<React.FormHTMLAttributes<HTMLFormElement>>
+    await form.props.onSubmit!({
+      preventDefault() {},
+      currentTarget: {},
+    } as React.SubmitEvent<HTMLFormElement>)
+    assert.deepEqual(events, matches ? ['scrub', 'client'] : [])
+  }
+})
+
+test('Admin route retains setup token when URL scrubbing notifies the router', () => {
+  let token: string | undefined = 'setup-test-token'
+  let retained: string | undefined
+  let component: React.FunctionComponent<any> | undefined
+  const imports: Record<string, unknown> = {
+    react: {
+      useState: (initial: string | undefined) => {
+        retained ??= initial
+        return [retained]
+      },
+    },
+    '@tanstack/react-router': {
+      createFileRoute:
+        () => (options: { component: React.FunctionComponent<any> }) => {
+          component = options.component
+          return {
+            useSearch: () => ({ token }),
+            useRouteContext: () => ({ adminPage: 'admin' }),
+          }
+        },
+    },
+    '@tanstack/react-start': {
+      createServerFn: () => ({ handler: () => undefined }),
+    },
+    '@tanstack/react-start/server': {},
+    'cloudflare:workers': {},
+    '../lib/auth': {},
+    '../prisma/db': {},
+    '../lib/admin-auth': {},
+    '../lib/security-headers': { securityHeaders },
+    '../lib/content-store.server': {},
+    '../components/ContentManager': {},
+    '../components/AdminAuthForm': {},
+  }
+  runInNewContext(outputText, {
+    exports: {},
+    React,
+    require: (name: string) => imports[name],
+  })
+  assert.ok(component)
+  const before = component({}) as React.ReactElement<{ token: string }>
+  token = undefined // router notification after history.replaceState
+  const after = component({}) as React.ReactElement<{ token: string }>
+  assert.equal(before.props.token, 'setup-test-token')
+  assert.equal(after.props.token, 'setup-test-token')
+  assert.equal(after.type, before.type)
+})
+
+test('Password setup shows confirmation only after the server accepts the password', async () => {
+  for (const succeeds of [true, false]) {
+    const state: unknown[] = []
+    let cursor = 0
+    const Form = loadComponent(
+      'AdminAuthForm',
+      {
+        react: {
+          ...React,
+          useState: (initial: unknown) => {
+            const index = cursor++
+            if (!(index in state)) state[index] = initial
+            return [
+              state[index],
+              (value: unknown) => {
+                state[index] = value
+              },
+            ]
+          },
+        },
+        '../lib/auth-client': {
+          authClient: {
+            resetPassword: async () => ({
+              error: succeeds ? null : { status: 400 },
+            }),
+          },
+        },
+      },
+      {
+        FormData: class {
+          get() {
+            return 'a-long-test-password'
+          }
+        },
+        window: { history: { state: {}, replaceState() {} } },
+      },
+    ) as React.FunctionComponent<any>
+    const tree = Form({ token: 'test-token' }) as React.ReactElement<{
+      children: React.ReactNode
+    }>
+    const form = React.Children.toArray(tree.props.children).find(
+      (child) => React.isValidElement(child) && child.type === 'form',
+    ) as React.ReactElement<React.FormHTMLAttributes<HTMLFormElement>>
+    await form.props.onSubmit!({
+      preventDefault() {},
+      currentTarget: {},
+    } as React.SubmitEvent<HTMLFormElement>)
+    cursor = 0
+    const html = renderToStaticMarkup(
+      Form({ token: 'test-token' }) as React.ReactElement,
+    )
+    if (succeeds) {
+      assert.match(html, /Password saved/)
+      assert.match(html, /Continue to sign in/)
+      assert.doesNotMatch(html, /<form/)
+    } else {
+      assert.match(html, /Unable to set this password/)
+      assert.match(html, /<form/)
+      assert.doesNotMatch(html, /Password saved/)
+    }
+  }
 })

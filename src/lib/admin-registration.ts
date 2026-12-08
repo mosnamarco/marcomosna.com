@@ -1,6 +1,5 @@
-import type { BetterAuthOptions } from 'better-auth'
+import type { BetterAuthOptions, BetterAuthPlugin } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
-import { magicLink } from 'better-auth/plugins/magic-link'
 import { createAdminAuthHooks, isAllowedAdminEmail } from './admin-auth.ts'
 import { securityHeaders } from './security-headers.ts'
 
@@ -12,86 +11,173 @@ const authHeaders = {
 
 export function createAdminRegistrationOptions(
   allowedEmail: string | undefined,
-  sendLoginEmail: (data: { email: string; url: string }) => Promise<void>,
+  sendSetupEmail: (data: { email: string; url: string }) => Promise<void>,
   claimRecovery: (email: string) => Promise<number>,
-  verifyLogin: (token: string, hostname: string) => Promise<boolean>,
+  securityPlugins: BetterAuthPlugin[] = [],
 ) {
   return {
-    plugins: [
-      magicLink({
-        disableSignUp: false,
-        expiresIn: 900,
-        rateLimit: { window: 60, max: 5 },
-        storeToken: 'hashed',
-        sendMagicLink: sendLoginEmail,
-      }),
-    ],
-    emailAndPassword: { enabled: false },
-    databaseHooks: createAdminAuthHooks(allowedEmail),
+    emailAndPassword: {
+      enabled: true,
+      disableSignUp: true,
+      autoSignIn: false,
+      requireEmailVerification: true,
+      minPasswordLength: 12,
+      maxPasswordLength: 128,
+      resetPasswordTokenExpiresIn: 900,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, token }) => {
+        if (!isAllowedAdminEmail(user.email, allowedEmail))
+          throw new Error('Admin setup unavailable')
+        // Link scanners may open this page; only a password POST consumes the token.
+        await sendSetupEmail({
+          email: user.email,
+          url: '/admin?' + new URLSearchParams({ token }),
+        })
+      },
+    },
+    databaseHooks: {
+      ...createAdminAuthHooks(allowedEmail),
+      verification: {
+        delete: {
+          before: async (verification, ctx) => {
+            // Better Auth consumes reset tokens inside the password transaction.
+            // Use its internal adapter so verification joins that same transaction.
+            if (ctx?.path !== '/reset-password') return
+            if (
+              verification.identifier !== 'reset-password:' + ctx.body?.token ||
+              verification.expiresAt <= new Date()
+            )
+              return // Ignore expired-token cleanup; it does not prove ownership.
+            const user = await ctx.context.internalAdapter.findUserById(
+              verification.value,
+            )
+            if (!user || !isAllowedAdminEmail(user.email, allowedEmail))
+              throw new APIError('BAD_REQUEST', {
+                message: 'Invalid setup link.',
+              })
+            const updated = await ctx.context.internalAdapter.updateUser(
+              user.id,
+              { emailVerified: true },
+            )
+            if (!updated.emailVerified)
+              throw new Error('Unable to verify admin email')
+          },
+        },
+      },
+    },
     rateLimit: {
       enabled: true,
       storage: 'database',
       window: 60,
       max: 20,
+      customRules: {
+        '/sign-in/email': { window: 60, max: 5 },
+        '/request-password-reset': { window: 60, max: 3 },
+        '/reset-password': { window: 60, max: 5 },
+      },
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path === '/sign-in/magic-link') {
+        if (ctx.path === '/sign-up/email')
+          throw new APIError('FORBIDDEN', {
+            message: 'Registration is disabled.',
+          })
+        if (
+          [
+            '/sign-in/email',
+            '/request-password-reset',
+            '/reset-password',
+          ].includes(ctx.path)
+        ) {
           if (
             ctx.headers?.get('origin') !== new URL(ctx.context.baseURL).origin
           )
             throw new APIError('FORBIDDEN', { message: 'Invalid origin.' })
-
-          const token = ctx.body?.turnstileToken
-          if (
-            typeof token !== 'string' ||
-            !token ||
-            token.length > 2048 ||
-            !(await verifyLogin(token, new URL(ctx.context.baseURL).hostname))
-          )
-            throw new APIError('FORBIDDEN', {
-              message:
-                'Complete security verification before requesting a login link.',
-            })
-
-          const email = allowedEmail?.trim().toLowerCase()
-          if (!email || !isAllowedAdminEmail(email, allowedEmail))
+        }
+        if (
+          ctx.path === '/sign-in/email' ||
+          ctx.path === '/request-password-reset'
+        ) {
+          if (!isAllowedAdminEmail(ctx.body?.email, allowedEmail))
             throw new APIError('BAD_REQUEST', {
-              message: 'Email login is unavailable.',
+              message: 'Unable to authenticate.',
             })
-          const account =
-            await ctx.context.internalAdapter.findUserByEmail(email)
-          if (
-            !account &&
-            (await ctx.context.internalAdapter.countTotalUsers()) > 0
-          )
-            throw new APIError('BAD_REQUEST', {
-              message: 'Email login is unavailable.',
-            })
-          const retryAfter = await claimRecovery(email)
-          if (retryAfter) {
-            throw new APIError(
-              'TOO_MANY_REQUESTS',
-              {
-                message:
-                  'Too many login-link requests. Please wait before trying again.',
-              },
-              { 'Retry-After': String(retryAfter) },
-            )
-          }
+          const email = allowedEmail!.trim().toLowerCase()
           return {
             context: {
               body: {
+                ...ctx.body,
                 email,
-                name: 'Admin',
-                callbackURL: '/admin',
-                errorCallbackURL: '/admin',
+                ...(ctx.path === '/request-password-reset'
+                  ? { redirectTo: '/admin' }
+                  : { callbackURL: '/admin' }),
               },
             },
           }
         }
+        if (ctx.path === '/reset-password') {
+          const token = ctx.body?.token
+          if (typeof token !== 'string' || !token || token.length > 512)
+            throw new APIError('BAD_REQUEST', {
+              message: 'Invalid setup link.',
+            })
+          const verification =
+            await ctx.context.internalAdapter.findVerificationValue(
+              'reset-password:' + token,
+            )
+          const user =
+            verification && verification.expiresAt > new Date()
+              ? await ctx.context.internalAdapter.findUserById(
+                  verification.value,
+                )
+              : null
+          if (!user || !isAllowedAdminEmail(user.email, allowedEmail))
+            throw new APIError('BAD_REQUEST', {
+              message: 'Invalid setup link.',
+            })
+        }
       }),
     },
+    // Plugin hooks run in array order, after the side-effect-free application guard.
+    plugins: [
+      ...securityPlugins,
+      {
+        id: 'admin-recovery',
+        hooks: {
+          before: [
+            {
+              matcher: (ctx) => ctx.path === '/request-password-reset',
+              handler: createAuthMiddleware(async (ctx) => {
+                const email = allowedEmail!.trim().toLowerCase()
+                const retryAfter = await claimRecovery(email)
+                if (retryAfter)
+                  throw new APIError(
+                    'TOO_MANY_REQUESTS',
+                    {
+                      message:
+                        'Please wait before requesting another setup link.',
+                    },
+                    { 'Retry-After': String(retryAfter) },
+                  )
+                const existing =
+                  await ctx.context.internalAdapter.findUserByEmail(email)
+                if (!existing) {
+                  if ((await ctx.context.internalAdapter.countTotalUsers()) > 0)
+                    throw new APIError('BAD_REQUEST', {
+                      message: 'Admin setup unavailable.',
+                    })
+                  // Pending user only: no password, verified identity, or session yet.
+                  await ctx.context.internalAdapter.createUser(
+                    { email, name: 'Admin', emailVerified: false },
+                    { method: 'email-password' },
+                  )
+                }
+              }),
+            },
+          ],
+        },
+      },
+    ],
     logger: { disabled: true },
     onAPIError: { throw: true },
   } satisfies BetterAuthOptions
@@ -102,51 +188,26 @@ export async function handleAdminAuthRequest(
   handler: (request: Request) => Promise<Response>,
 ) {
   const url = new URL(request.url)
-  const path = url.pathname
-  const verification = path === '/api/auth/magic-link/verify'
   const allowed =
-    request.method === 'GET'
-      ? verification
-      : request.method === 'POST' &&
-        (verification || path === '/api/auth/sign-in/magic-link')
+    request.method === 'POST' &&
+    [
+      '/api/auth/sign-in/email',
+      '/api/auth/request-password-reset',
+      '/api/auth/reset-password',
+      '/api/auth/sign-out',
+    ].includes(url.pathname)
   if (!allowed) return new Response(null, { status: 404, headers: authHeaders })
-  if (verification) {
-    const token = url.searchParams.get('token')
-    const headers = authHeaders
-    if (!token || token.length > 512)
-      return new Response(null, {
-        status: 303,
-        headers: { ...headers, Location: '/admin?error=invalid_token' },
-      })
-    if (request.method === 'GET')
-      return new Response(null, {
-        status: 303,
-        headers: {
-          ...headers,
-          Location: `/admin?${new URLSearchParams({ token })}`,
-        },
-      })
-    if (request.headers.get('origin') !== url.origin)
-      return new Response(null, { status: 403, headers })
-    // Only an explicit same-origin POST may consume the emailed token.
-    url.search = new URLSearchParams({
-      token,
-      callbackURL: '/admin',
-      errorCallbackURL: '/admin',
-    }).toString()
-    request = new Request(url, { headers: request.headers })
-  }
+  if (request.headers.get('origin') !== url.origin)
+    return new Response(null, { status: 403, headers: authHeaders })
   try {
     const response = await handler(request)
+    if (response.status >= 500) throw new Error('Auth unavailable')
     for (const [name, value] of Object.entries(authHeaders))
       response.headers.set(name, value)
-    if (response.status >= 500)
-      return Response.json(
-        { message: 'Unable to complete the request. Please try again.' },
-        { status: 503, headers: authHeaders },
-      )
     return response
   } catch {
+    // No raw exceptions: provider errors can contain tokens, credentials or SQL.
+    console.error('Admin authentication request failed.')
     return Response.json(
       { message: 'Unable to complete the request. Please try again.' },
       { status: 503, headers: authHeaders },

@@ -118,85 +118,45 @@ files. Configure secrets through Wrangler or the Cloudflare dashboard.
 The admin request creates its own Prisma client and disconnects it in `finally`, including
 failed and denied requests. Database connection acquisition times out after five seconds. Idle pool errors
 are logged without connection details; query failures still propagate to callers.
-The auth API handler exposes only login-link requests and verification.
-Opening an emailed link displays a confirmation button; only a same-origin POST
-consumes the token, so email scanners fetching the link do not use it up.
-The admin page uses `Referrer-Policy: strict-origin` so native confirmation forms
-preserve their origin while keeping the URL path and login token out of referrers.
-Password signup, password login, and the old verification endpoints are disabled.
+The admin uses email/password authentication with Better Auth Sentinel. Public signup,
+magic-link login, and email changes are disabled. Only the normalized address in
+`ALLOWED_EMAIL_LOGIN` can obtain a password setup email or access the admin panel.
 
-Set server-only `ALLOWED_EMAIL_LOGIN` to the admin's email. Missing or malformed
-values deny access. Emails are trimmed and compared case-insensitively; aliases
-are not treated as the same address. Better Auth hooks allow only this email to
-create a user or session, reject registration if any Better Auth user exists,
-and prevent email changes outside the allowlist. Keep the auth schema's unique
-email constraint: concurrent registrations rely on it to prevent duplicates.
-This restriction applies to the shared Prisma `User` model.
+## Admin password setup and recovery
 
-Signed-out visitors to `/admin` see “Send login link”, with no email or password
-fields. The browser sends a Turnstile proof; the server chooses the configured
-admin address. Configure the existing `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`
-for the admin hostname before using login. The server requires a fresh, single-use
-proof with the `admin-login` action before consuming the account-wide email allowance;
-inquiry proofs, invalid proofs, and verification failures do not consume it.
-The login button remains disabled until verification succeeds and resets after each
-request. Missing configuration fails closed. Turnstile raises the cost of quota
-exhaustion; an attacker able to obtain valid proofs can still consume the shared quota.
-New links are single-use, stored hashed, and expire in 15 minutes.
-Confirming a valid link creates the first admin account if no users exist, or signs
-in the existing allowed account. Account creation happens only after email ownership
-is proven. Existing password hashes are not used for login; no schema migration is
-required. Open each link in the browser you want to sign in to and confirm login.
-Requesting a new link does not invalidate earlier unexpired links. Each browser
-gets its own seven-day session; visiting admin does not extend that session.
+1. Set Worker secrets `BETTER_AUTH_API_KEY` (Better Auth Infrastructure / Sentinel),
+   `BETTER_AUTH_SECRET`, `RESEND_API_KEY` and the configured admin address. Set
+   `RESEND_FROM_EMAIL` to a sender on a Resend-verified domain.
+2. Visit `/admin`, select “First time or forgot password?”, and enter the admin email.
+3. Open the emailed setup link and choose a unique password of 12–128 characters.
+   Then sign in with that email and password. Setup does not create a session.
 
-Email requests share these account-wide limits across browsers and IP addresses:
+The link expires after 15 minutes and is consumed only by submitting a valid password,
+not by opening it. Successful redemption verifies inbox ownership. A pending,
+unverified user row is created before delivery; it grants no access and can be retried
+if delivery fails. Existing magic-link users use the same setup flow. Old magic links
+stop working. Apply migration `20261208000000_credential_identity` before deployment. Its partial
+unique index prevents concurrent setup links from creating duplicate password
+accounts. It deliberately fails if historical duplicates exist; resolve those
+without blindly deleting credentials, then retry. All earlier migrations must also
+be applied. Password resets revoke existing sessions.
+Other unexpired setup links remain usable until their own expiry or redemption.
 
-- One request per minute.
-- Five requests per hour.
-- Ten requests per day.
+This is an incompatible authentication/configuration change: configure the new
+Sentinel key before deployment. Auth submissions return 503 if it is missing.
+Sentinel client identification and challenge handling run through the Better Auth
+client. The server enables credential-stuffing protection and blocks compromised
+passwords. Sentinel communicates with Better Auth Infrastructure; admin authentication
+therefore depends on its service and its configured enforcement/fallback behavior.
+Live Sentinel enforcement and email delivery require verification in the deployed environment.
+Turnstile remains required for contact inquiries, not admin login.
 
-Hourly and daily counters use fixed windows starting with their first accepted
-request, rather than rolling lookbacks or calendar boundaries. The minute cooldown
-still applies across window boundaries. A transaction updates all three counters
-in the dedicated `loginratelimit` table; rejected requests roll back every counter and
-do not extend the wait. Failed email delivery consumes the accepted allowance to
-prevent repeated provider calls. HTTP 429 responses include `Retry-After` seconds,
-and the page shows the local time when another request is allowed. The button
-remains available for later requests without reloading.
-
-Apply the `20261203000000_login_rate_limit` migration before deploying this version.
-It copies existing account-wide counters into `loginratelimit`, isolating them from
-Better Auth's short-window cleanup of `ratelimit`. Keep older app instances from
-serving login requests during migration and deployment so their writes cannot be
-lost after the copy. No configuration change is needed. Already-issued links
-retain their original expiry; the 15-minute expiry applies to newly issued links.
-For an unverified account, Better Auth removes previously unproven credentials.
-Admin access requires the allowed email and verified status. Responses are private
-and not cacheable.
-
-Configure server-only `RESEND_API_KEY` and `RESEND_FROM_EMAIL` (an address on a
-Resend-verified sending domain). Keep these in local Worker configuration or
-Cloudflare secrets; never commit the API key. Email contains a plain-text
-login link, and provider errors are not exposed to the client. Delivery is awaited;
-a failure does not create an account. Successful provider acceptance does not
-guarantee inbox delivery.
-
-Only follow a login email you personally requested.
-Resend's test sender can have recipient restrictions; use a verified domain for
-deployment. No live email is sent by the automated tests.
-
-Database-backed per-IP limits allow five login-link attempts per 60 seconds,
-supplementing the account limits, with Cloudflare's
-`cf-connecting-ip` header supplying the production client identity. Local tests
-supply a synthetic IP. Login requests require the configured site's origin, and
-the auth handler retains Better Auth's origin/CSRF checks. Per-IP throttling returns
-`X-Retry-After`, which the page also supports. Production must remain behind
-Cloudflare so this client-IP header is trusted.
-
-Because sending a link is public, an attacker can still exhaust the account's
-allowance. These limits bound email volume; they cannot prove who requested an
-email. If this becomes a problem, add a bot challenge before sending links.
+Email requests share one-per-minute, five-per-hour, ten-per-day account limits.
+Failed delivery consumes allowance. Per-IP limits additionally protect password
+login, setup requests, and password redemption. Requests require the same origin;
+production must remain behind Cloudflare so `cf-connecting-ip` is trusted.
+Setup URLs use a no-referrer policy and private/no-store responses. Provider exceptions
+are not exposed to clients. Automated tests send no real email.
 
 # Building For Production
 

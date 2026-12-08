@@ -1090,8 +1090,73 @@ a.project-link:focus-visible {
 }
 
 .admin-setup button {
-  align-self: center;
+  width: 100%;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.admin-setup .inquiry-form > button:hover:not(:disabled) {
+  background: #f0a000;
+}
+
+.admin-auth-alternative {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #d6d6d6;
+  text-align: center;
+}
+
+.admin-auth-alternative > p {
   margin-bottom: 12px;
+  color: #555;
+}
+
+.admin-setup .admin-auth-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 20px;
+  border: 1px solid #212121;
+  border-radius: 0;
+  background: #fff;
+  color: #000;
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+
+.admin-setup .admin-auth-secondary:hover:not(:disabled) {
+  background: #f3f3f3;
+}
+
+.admin-setup .admin-auth-secondary:focus-visible {
+  outline: 2px solid #212121;
+  outline-offset: 4px;
+}
+
+.admin-setup button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.admin-setup #login-status {
+  margin: 0;
+}
+
+.admin-setup #login-status:not(:empty) {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px solid #d6d6d6;
+  border-left: 4px solid #ffab00;
+  background: #fff;
+  text-align: left;
+}
+
+.admin-setup .inquiry-form + a.admin-auth-secondary {
+  margin-top: 24px;
 }
 
 .policy-updated {
