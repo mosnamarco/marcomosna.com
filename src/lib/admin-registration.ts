@@ -188,15 +188,6 @@ export async function handleAdminAuthRequest(
   handler: (request: Request) => Promise<Response>,
 ) {
   const url = new URL(request.url)
-  const allowed =
-    request.method === 'POST' &&
-    [
-      '/api/auth/sign-in/email',
-      '/api/auth/request-password-reset',
-      '/api/auth/reset-password',
-      '/api/auth/sign-out',
-    ].includes(url.pathname)
-  if (!allowed) return new Response(null, { status: 404, headers: authHeaders })
   if (request.headers.get('origin') !== url.origin)
     return new Response(null, { status: 403, headers: authHeaders })
   try {
