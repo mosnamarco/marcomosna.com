@@ -6,8 +6,8 @@ test('Auth headers protect success, redirects, denials, and failures', async () 
   for (const [path, method, origin, status] of [
     ['sign-in/email', 'POST', 'http://localhost:5173', 200],
     ['sign-out', 'POST', 'http://localhost:5173', 404],
-    ['magic-link/verify', 'GET', '', 404],
-    ['magic-link/verify?token=example', 'GET', '', 404],
+    ['magic-link/verify', 'GET', '', 403],
+    ['magic-link/verify?token=example', 'GET', '', 403],
     ['reset-password', 'POST', 'https://other.example', 403],
     ['sign-in/email', 'POST', 'http://localhost:5173', 500],
     ['sign-in/email', 'POST', 'http://localhost:5173', 503],
@@ -31,5 +31,50 @@ test('Auth headers protect success, redirects, denials, and failures', async () 
       response.headers.get('content-security-policy') ?? '',
       /frame-ancestors 'none'/,
     )
+  }
+})
+
+test('Dash requests reach the handler without a same-origin header', async () => {
+  for (const origin of [undefined, 'https://dash.better-auth.com']) {
+    for (const method of ['GET', 'POST']) {
+      let called = false
+      const response = await handleAdminAuthRequest(
+        new Request('https://example.com/api/auth/dash/validate', {
+          method,
+          headers: origin ? { origin } : {},
+        }),
+        async () => {
+          called = true
+          return new Response(null, { status: 401 })
+        },
+      )
+      assert.equal(called, true)
+      assert.equal(response.status, 401)
+      assert.equal(response.headers.get('cache-control'), 'no-store')
+    }
+  }
+})
+
+test('Non-Dash auth paths still require the same origin', async () => {
+  for (const path of [
+    'sign-in/email',
+    'reset-password',
+    'request-password-reset',
+    'sign-out',
+    'dash-evil/validate',
+    'dash',
+  ]) {
+    for (const origin of [undefined, 'https://other.example']) {
+      const response = await handleAdminAuthRequest(
+        new Request(`https://example.com/api/auth/${path}`, {
+          method: 'POST',
+          headers: origin ? { origin } : {},
+        }),
+        async () => {
+          assert.fail('Origin rejection must happen before the handler')
+        },
+      )
+      assert.equal(response.status, 403)
+    }
   }
 })

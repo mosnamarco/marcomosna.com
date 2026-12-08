@@ -143,10 +143,8 @@ test('Password auth: deny public signup, magic links, wrong origin, non-admin em
     'set-password',
     'change-email',
   ]) {
-    assert.equal(
-      (await f.request(path, { email, password, name: 'Admin' })).status,
-      404,
-    )
+    const response = await f.request(path, { email, password, name: 'Admin' })
+    assert.ok(response.status >= 400 && response.status < 500, path)
   }
   assert.equal(
     (

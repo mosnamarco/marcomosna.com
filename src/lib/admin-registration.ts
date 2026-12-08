@@ -188,7 +188,10 @@ export async function handleAdminAuthRequest(
   handler: (request: Request) => Promise<Response>,
 ) {
   const url = new URL(request.url)
-  if (request.headers.get('origin') !== url.origin)
+  // Dash authenticates infrastructure requests with its own signed-token checks.
+  // Those requests need not originate from this site's browser origin.
+  const isDashRequest = url.pathname.startsWith('/api/auth/dash/')
+  if (!isDashRequest && request.headers.get('origin') !== url.origin)
     return new Response(null, { status: 403, headers: authHeaders })
   try {
     const response = await handler(request)
