@@ -26,6 +26,11 @@ export const Route = createRootRoute({
     ],
     links: [
       {
+        rel: 'icon',
+        type: 'image/svg+xml',
+        href: '/images/marcomosna-logo.svg',
+      },
+      {
         rel: 'stylesheet',
         href: appCss,
       },

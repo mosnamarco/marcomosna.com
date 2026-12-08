@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>marcomosna.com Logo</title>
+  <g id="logo-mark" fill="#000000">
+    <!-- Left Vertical Pillar with 45-degree beveled ends -->
+    <polygon points="349,191 380,222 380,712 349,743" />
+    <!-- Right Vertical Pillar with 45-degree beveled ends -->
+    <polygon points="675,191 644,222 644,712 675,743" />
+    <!-- Geometric V Chevron -->
+    <polygon points="255,233 512,490 769,233 769,277 512,534 255,277" />
+    <!-- Left Plus Symbol -->
+    <path d="M297,191 h12 v23 h23 v12 h-23 v23 h-12 v-23 h-23 v-12 h23 z" />
+    <!-- Right Plus Symbol -->
+    <path d="M715,191 h12 v23 h23 v12 h-23 v23 h-12 v-23 h-23 v-12 h23 z" />
+  </g>
+  <text x="512" y="815"
+        text-anchor="middle"
+        font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="56"
+        font-weight="600"
+        letter-spacing="-0.5"
+        fill="#000000">marcomosna.com</text>
+</svg>

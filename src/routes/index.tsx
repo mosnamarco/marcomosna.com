@@ -115,6 +115,47 @@ function App() {
         <section id="home" className="home-hero" aria-labelledby="hero-heading">
           <div className="hero-frame">
             <span className="hero-frost" aria-hidden="true" />
+            <motion.div
+              className="hero-content"
+              initial="hidden"
+              animate="visible"
+              variants={{
+                hidden: {},
+                visible: {
+                  transition: { delayChildren: 0.4, staggerChildren: 0.18 },
+                },
+              }}
+            >
+              <motion.div className="hero-name" variants={heroItem}>
+                <span>MARCO D. MOSNA — FULL-STACK DEVELOPER</span>
+              </motion.div>
+              <motion.h1 id="hero-heading" variants={heroItem}>
+                I build fast websites and custom tools that bring in clients and
+                save you hours.
+              </motion.h1>
+              <motion.p variants={heroItem}>
+                Based in the Philippines with 2+ years of experience. I handle
+                everything from the first wireframe to launch—and stick around
+                to keep things running smoothly.
+              </motion.p>
+              <motion.nav
+                className="hero-links"
+                aria-label="Explore my work and contact me"
+                variants={heroItem}
+              >
+                <MotionLink
+                  className="hero-contact"
+                  to="/"
+                  hash="contact"
+                  variants={heroItem}
+                >
+                  Start a project <span aria-hidden="true">→</span>
+                </MotionLink>
+                <MotionLink to="/" hash="work" variants={heroItem}>
+                  See my work <span aria-hidden="true">→</span>
+                </MotionLink>
+              </motion.nav>
+            </motion.div>
             <motion.figure
               className="hero-portrait"
               initial={{ x: -80, opacity: 0 }}
@@ -134,53 +175,7 @@ function App() {
                   alt={content.header.imageAlt}
                 />
               </div>
-              <div className="hero-name">
-                <span className="z-1">MARCO D.</span> MOSNA
-              </div>
             </motion.figure>
-
-            <motion.div
-              className="hero-content"
-              initial="hidden"
-              animate="visible"
-              variants={{
-                hidden: {},
-                visible: {
-                  transition: { delayChildren: 0.4, staggerChildren: 0.18 },
-                },
-              }}
-            >
-              <motion.h1 id="hero-heading" variants={heroItem}>
-                I build websites and tools that work for your business.
-              </motion.h1>
-              <motion.p variants={heroItem}>
-                <strong>Hi, I’m Marco.</strong> A full-stack developer in the
-                Philippines with 2+ years of experience.
-              </motion.p>
-              <motion.p variants={heroItem}>
-                I take ownership from the first idea to launch—and keep things
-                running after.
-              </motion.p>
-              <motion.hr variants={heroItem} />
-              <motion.nav
-                className="hero-links"
-                aria-label="Explore my work and contact me"
-                variants={heroItem}
-              >
-                <MotionLink to="/" hash="work" variants={heroItem}>
-                  What I’ve built <span aria-hidden="true">→</span>
-                </MotionLink>
-                <MotionLink
-                  className="hero-contact"
-                  to="/"
-                  hash="contact"
-                  variants={heroItem}
-                >
-                  Get in touch <span aria-hidden="true">→</span>
-                  <small>Available for client work*</small>
-                </MotionLink>
-              </motion.nav>
-            </motion.div>
           </div>
         </section>
         <SelectedWork projects={content.projects} />
