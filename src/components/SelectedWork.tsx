@@ -1,6 +1,7 @@
 import ProjectCard from './ProjectCard'
 import { motion } from 'motion/react'
 import { Link } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
 import SectionDivider from './SectionDivider'
 import { projectCardProps } from '../lib/content'
 import type { ContentProject } from '../lib/content'
@@ -10,6 +11,16 @@ export default function SelectedWork({
 }: {
   projects: ContentProject[]
 }) {
+  const [isMobile, setIsMobile] = useState(false)
+
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 600px)')
+    const updateLayout = () => setIsMobile(query.matches)
+    updateLayout()
+    query.addEventListener('change', updateLayout)
+    return () => query.removeEventListener('change', updateLayout)
+  }, [])
+
   return (
     <motion.section
       id="work"
@@ -32,9 +43,10 @@ export default function SelectedWork({
         className="project-carousel"
         role="region"
         aria-label="Client projects"
-        aria-describedby="work-scroll-help"
-        tabIndex={0}
+        aria-describedby={isMobile ? 'work-scroll-help' : undefined}
+        tabIndex={isMobile ? 0 : undefined}
         onKeyDown={(event) => {
+          if (!isMobile) return
           if (event.target !== event.currentTarget) return
           if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key))
             return

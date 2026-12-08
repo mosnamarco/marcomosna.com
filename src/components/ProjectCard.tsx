@@ -17,6 +17,23 @@ export default function ProjectCard({
   link,
   technologies,
 }: ProjectCardProps) {
+  const technologyList = (
+    <ul className="project-stack" aria-label="Technology stack">
+      {technologies.map(({ name, icon }) => (
+        <li key={name} title={name}>
+          <FallbackImage
+            src={icon}
+            alt={name}
+            width={22}
+            height={22}
+            loading="lazy"
+            fallback={<span>{name}</span>}
+          />
+        </li>
+      ))}
+    </ul>
+  )
+
   return (
     <article className="project-card">
       <div className="project-preview">
@@ -47,24 +64,14 @@ export default function ProjectCard({
         ) : (
           <span className="project-link">{link.label}</span>
         )}
+        {technologies.length > 0 && (
+          <div className="project-desktop-tools">{technologyList}</div>
+        )}
       </div>
       {technologies.length > 0 && (
         <details className="project-tools">
           <summary>show tools used</summary>
-          <ul className="project-stack" aria-label="Technology stack">
-            {technologies.map(({ name, icon }) => (
-              <li key={name} title={name}>
-                <FallbackImage
-                  src={icon}
-                  alt={name}
-                  width={22}
-                  height={22}
-                  loading="lazy"
-                  fallback={<span>{name}</span>}
-                />
-              </li>
-            ))}
-          </ul>
+          {technologyList}
         </details>
       )}
       <h3>{title}</h3>

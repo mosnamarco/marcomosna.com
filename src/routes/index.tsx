@@ -134,7 +134,9 @@ function App() {
                   alt={content.header.imageAlt}
                 />
               </div>
-              <div className="hero-name">MARCO D. MOSNA</div>
+              <div className="hero-name">
+                <span className="z-1">MARCO D.</span> MOSNA
+              </div>
             </motion.figure>
 
             <motion.div

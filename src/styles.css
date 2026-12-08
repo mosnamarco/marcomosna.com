@@ -340,11 +340,6 @@ body > footer {
   z-index: 1;
   margin: 0;
   min-width: 0;
-  text-align: center;
-}
-
-.hero-photo-container {
-  padding: 0 28px 24px 0;
 }
 
 .hero-portrait figcaption {
@@ -395,14 +390,32 @@ body > footer {
 }
 
 .hero-name {
-  width: fit-content;
-  max-width: 100%;
-  margin: 8px auto 0;
-  padding: 12px 18px;
-  background: #212121;
-  color: #ddd;
-  font-size: clamp(18px, 4vw, 28px);
+  position: absolute;
+  top: -32px;
+  right: -220px;
+  white-space: nowrap;
+  font-size: 28px;
   line-height: 1.2;
+}
+
+.hero-name span {
+  position: relative;
+  display: inline-block;
+  padding: 12px 8px 12px 18px;
+  color: #ddd;
+}
+
+.hero-name span::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: #212121;
+  transition: transform 250ms ease;
+}
+
+.hero-name:hover span::before {
+  transform: rotate(-3deg);
 }
 
 .hero-content {
@@ -433,11 +446,17 @@ body > footer {
   position: relative;
   display: grid;
   align-content: start;
-  justify-items: center;
-  text-align: center;
   gap: 20px;
   min-height: 176px;
-  padding: 28px 0 48px;
+  padding: 28px 0 48px 60px;
+}
+
+.hero-links::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40px;
+  background: #212121;
 }
 
 .hero-links a {
@@ -454,7 +473,7 @@ body > footer {
   content: '';
   position: absolute;
   z-index: -1;
-  left: 0;
+  left: -40px;
   bottom: -6px;
   width: 75%;
   height: 20px;
@@ -481,8 +500,7 @@ body > footer {
 .hero-contact small {
   position: absolute;
   top: calc(100% + 16px);
-  left: 50%;
-  transform: translateX(-50%);
+  left: 48px;
   width: max-content;
   font-size: 14px;
   font-weight: 400;
@@ -504,6 +522,16 @@ body > footer {
   .hero-content {
     padding-top: 0;
   }
+
+  .hero-name {
+    top: -44px;
+    right: -10px;
+    font-size: clamp(24px, 5vw, 28px);
+  }
+
+  .hero-contact small {
+    left: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -519,6 +547,7 @@ body > footer {
   }
 
   .hero-photo::before,
+  .hero-name span::before,
   .hero-links a::before {
     transition: none;
   }
@@ -606,6 +635,7 @@ body > footer {
 }
 
 .project-scroll-help {
+  display: none;
   margin: 0 0 16px;
   color: #555;
   font-size: 14px;
@@ -614,15 +644,9 @@ body > footer {
 
 .project-carousel {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 31%;
-  gap: 32px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  padding: 8px 8px 24px;
-  scroll-padding-inline: 8px;
-  scrollbar-color: #212121 #eee;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 64px;
+  row-gap: 100px;
 }
 
 .project-carousel:focus-visible {
@@ -696,16 +720,23 @@ a.project-link:focus-visible {
 }
 
 .project-stack {
+  position: absolute;
+  background: #212121;
+  color: #eee;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  margin: 12px 0 0;
-  padding: 0;
+  gap: 5px;
+  left: -20px;
+  bottom: -8px;
+  max-width: calc(100% + 20px);
+  margin: 0;
+  padding: 5px 8px;
   list-style: none;
 }
 
 .project-tools {
+  display: none;
   margin-bottom: 18px;
 }
 
@@ -751,8 +782,8 @@ a.project-link:focus-visible {
 
 @media (max-width: 960px) {
   .project-carousel {
-    grid-auto-columns: 46%;
-    gap: 24px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 72px 48px;
   }
 }
 
@@ -773,8 +804,20 @@ a.project-link:focus-visible {
   }
 
   .project-carousel {
+    grid-template-columns: none;
+    grid-auto-flow: column;
     grid-auto-columns: 88%;
     gap: 20px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    padding: 8px 8px 24px;
+    scroll-padding-inline: 8px;
+    scrollbar-color: #212121 #eee;
+  }
+
+  .project-scroll-help {
+    display: block;
   }
 }
 
@@ -991,19 +1034,6 @@ a.project-link:focus-visible {
   cursor: not-allowed;
 }
 
-.contact-section .inquiry-form > button {
-  align-self: center;
-}
-
-.contact-section .inquiry-verification button,
-.contact-section .inquiry-success button {
-  display: block;
-  width: fit-content;
-  max-width: 100%;
-  margin: 16px auto;
-  text-align: center;
-}
-
 .contact-section input:focus-visible,
 .contact-section textarea:focus-visible,
 .inquiry-form input:focus-visible,
@@ -1070,6 +1100,7 @@ a.project-link:focus-visible {
   }
 
   .home-hero {
+    grid-template-columns: minmax(0, 1fr);
     min-height: auto;
     padding-block: 40px 64px;
     gap: 32px;
@@ -1092,6 +1123,40 @@ a.project-link:focus-visible {
   .hero-portrait {
     width: min(100%, 320px);
     margin-inline: auto;
+    text-align: center;
+  }
+
+  .hero-photo-container {
+    padding: 0 28px 24px 0;
+  }
+
+  .hero-name {
+    position: static;
+    width: fit-content;
+    max-width: 100%;
+    margin: 8px auto 0;
+    padding: 12px 18px;
+    background: #212121;
+    color: #ddd;
+    white-space: normal;
+    font-size: clamp(18px, 4vw, 28px);
+  }
+
+  .hero-name span {
+    padding: 0;
+  }
+
+  .hero-name span::before,
+  .hero-links::before {
+    display: none;
+  }
+
+  .hero-links a::before {
+    left: 0;
+  }
+
+  .hero-content {
+    text-align: center;
   }
 
   .hero-content h1 {
@@ -1109,9 +1174,12 @@ a.project-link:focus-visible {
 
   .hero-content hr {
     margin-block: 24px 16px;
+    margin-inline: auto;
   }
 
   .hero-links {
+    justify-items: center;
+    text-align: center;
     min-height: 0;
     gap: 8px;
     padding: 0;
@@ -1171,6 +1239,24 @@ a.project-link:focus-visible {
   .project-tools summary {
     min-height: 48px;
     font-size: 1rem;
+  }
+
+  .project-desktop-tools {
+    display: none;
+  }
+
+  .project-tools {
+    display: block;
+  }
+
+  .project-tools .project-stack {
+    position: static;
+    background: transparent;
+    color: inherit;
+    max-width: none;
+    gap: 10px;
+    margin: 12px 0 0;
+    padding: 0;
   }
 
   .project-card h3 {
@@ -1238,6 +1324,15 @@ a.project-link:focus-visible {
 
   .contact-section .inquiry-form > button {
     align-self: stretch;
+  }
+
+  .contact-section .inquiry-verification button,
+  .contact-section .inquiry-success button {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin: 16px auto;
+    text-align: center;
   }
 
   .contact-alternative {
@@ -1790,7 +1885,10 @@ a.project-link:focus-visible {
 }
 
 .content-preview-project .project-stack {
+  left: -16px;
+  max-width: calc(100% + 16px);
   gap: 8px;
+  padding: 8px;
 }
 
 .content-preview-project .project-link {
