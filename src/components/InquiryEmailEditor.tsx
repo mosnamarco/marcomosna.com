@@ -16,6 +16,7 @@ import { uploadImage } from '../lib/staged-images'
 import type { StagedImage } from '../lib/staged-images'
 import { isMediaPath } from '../lib/media'
 import { inquiryDetails } from '../lib/inquiry'
+import { InputError } from '../lib/input-error'
 
 const placeholder = '/media/00000000-0000-4000-8000-000000000000.png'
 const sample = {
@@ -170,6 +171,7 @@ export default function InquiryEmailEditor({
     busy.current = true
     setPending(true)
     setStatus('Saving email…')
+    let validated = false
     try {
       validateEmailTemplate(
         mapImages(template, (src) =>
@@ -185,6 +187,7 @@ export default function InquiryEmailEditor({
         total += staged.current.get(image.src)?.file.size ?? 0
       if (total > 10 * 1024 * 1024)
         throw new Error('Images must be 10 MB or smaller in total.')
+      validated = true
       for (const image of selected) {
         const local = staged.current.get(image.src)
         if (local && !local.uploaded)
@@ -203,7 +206,7 @@ export default function InquiryEmailEditor({
       } else setStatus(result.message)
     } catch (error) {
       setStatus(
-        `${error instanceof Error ? error.message : 'Unable to save.'} Your edits are still here.`,
+        `${error instanceof InputError || (!validated && error instanceof Error) ? error.message : 'Unable to save. Please try again.'} Your edits are still here.`,
       )
     } finally {
       busy.current = false

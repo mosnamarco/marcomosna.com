@@ -2,6 +2,7 @@ import type { BetterAuthOptions, BetterAuthPlugin } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { createAdminAuthHooks, isAllowedAdminEmail } from './admin-auth.ts'
 import { securityHeaders } from './security-headers.ts'
+import { logServerError } from './server-logger.server.ts'
 
 const authHeaders = {
   ...securityHeaders,
@@ -201,7 +202,7 @@ export async function handleAdminAuthRequest(
     return response
   } catch {
     // No raw exceptions: provider errors can contain tokens, credentials or SQL.
-    console.error('Admin authentication request failed.')
+    logServerError('auth.request')
     return Response.json(
       { message: 'Unable to complete the request. Please try again.' },
       { status: 503, headers: authHeaders },

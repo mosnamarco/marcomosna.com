@@ -8,9 +8,10 @@ import { securityHeaders } from '../../src/lib/security-headers.ts'
 import * as templates from '../../src/lib/inquiry-template.ts'
 import * as storage from '../../src/lib/inquiry-template-store.ts'
 import { MAX_IMAGE_BYTES } from '../../src/lib/media.ts'
+import { logServerError } from '../../src/lib/server-logger.server.ts'
 import type * as Service from '../../src/lib/inquiry-template-service.server.ts'
 
-function harness() {
+function harness(failure = '') {
   const state = {
     user: { email: 'owner@example.com', emailVerified: true } as any,
     origin: 'https://example.com',
@@ -34,6 +35,7 @@ function harness() {
     },
   }
   const imports: Record<string, unknown> = {
+    './server-logger.server': { logServerError },
     'cloudflare:workers': {
       env: { HYPERDRIVE: { connectionString: 'fake' }, MEDIA_BUCKET: bucket },
     },
@@ -43,22 +45,28 @@ function harness() {
       setResponseHeaders: () => {},
     },
     '../prisma/db': {
-      createDb: () => ({
-        emailTemplate: {
-          findUnique: async () => {
-            state.reads++
-            if (state.fail) throw new Error('private-storage-details')
-            return null
+      createDb: () => {
+        if (failure === 'init')
+          throw new Error('private initialization details')
+        return {
+          emailTemplate: {
+            findUnique: async () => {
+              state.reads++
+              if (state.fail) throw new Error('private-storage-details')
+              return null
+            },
+            create: async ({ data }: any) => {
+              state.writes++
+              return data
+            },
           },
-          create: async ({ data }: any) => {
-            state.writes++
-            return data
+          $disconnect: async () => {
+            state.disconnects++
+            if (failure === 'cleanup')
+              throw new Error('private cleanup details')
           },
-        },
-        $disconnect: async () => {
-          state.disconnects++
-        },
-      }),
+        }
+      },
     },
     './auth': {
       createAuth: () => ({
@@ -98,6 +106,20 @@ function harness() {
   )
   return { state, manage: exports.manageInquiryTemplate }
 }
+
+test('Email management: initialization and cleanup cannot leak or override results', async () => {
+  for (const failure of ['init', 'cleanup']) {
+    const { manage } = harness(failure)
+    for (const input of [
+      undefined,
+      { input: templates.defaultEmailTemplate },
+    ]) {
+      const result = await manage(input)
+      assert.equal(result.ok, failure === 'cleanup')
+      assert.doesNotMatch(JSON.stringify(result), /private/)
+    }
+  }
+})
 
 test('Email management: authorization protects both loading and saving; origin protects writes', async () => {
   const { state, manage } = harness()

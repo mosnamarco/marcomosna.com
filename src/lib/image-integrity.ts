@@ -1,3 +1,5 @@
+import { InputError } from './input-error.ts'
+
 // Container checks reject incomplete uploads; browser decoding additionally checks pixels before upload.
 export function hasCompleteImage(bytes: Uint8Array, format: string): boolean {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
@@ -155,12 +157,12 @@ export async function checkImageDecodes(
   try {
     const bitmap = await decode(file)
     try {
-      if (!bitmap.width || !bitmap.height) throw new Error('Empty image')
+      if (!bitmap.width || !bitmap.height) throw new InputError('Empty image')
     } finally {
       bitmap.close()
     }
   } catch {
-    throw new Error(
+    throw new InputError(
       'This image could not be decoded. Choose a valid image and save again.',
     )
   }

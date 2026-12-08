@@ -3,6 +3,7 @@ import {
   getRequestHeaders,
   getRequestUrl,
   setResponseHeaders,
+  setResponseStatus,
 } from '@tanstack/react-start/server'
 import { createDb } from '../prisma/db'
 import { createAuth } from './auth'
@@ -15,10 +16,12 @@ import {
 import { validateContent } from './content'
 import { securityHeaders } from './security-headers'
 import { defaultContent } from '../data/default-content'
+import { logServerError } from './server-logger.server'
 
 export async function loadPublicContent() {
-  const database = createDb(env.HYPERDRIVE.connectionString)
+  let database: ReturnType<typeof createDb> | undefined
   try {
+    database = createDb(env.HYPERDRIVE.connectionString)
     return await readContent(database)
   } catch (error) {
     // Keep the existing portfolio available until the additive content migration is applied.
@@ -29,9 +32,14 @@ export async function loadPublicContent() {
       error.code === 'P2021'
     )
       return defaultContent
-    throw new Error('Unable to load site content. Please try again later.')
+    logServerError('content.load')
+    setResponseStatus(503)
+    setResponseHeaders(new Headers({ 'Cache-Control': 'private, no-store' }))
+    return null
   } finally {
-    await database.$disconnect()
+    await database?.$disconnect().catch(() => {
+      logServerError('content.cleanup')
+    })
   }
 }
 
@@ -45,8 +53,9 @@ export async function saveAdminContent(input: unknown) {
       ok: false as const,
       message: 'Please save from this site’s admin page.',
     }
-  const database = createDb(env.HYPERDRIVE.connectionString)
+  let database: ReturnType<typeof createDb> | undefined
   try {
+    database = createDb(env.HYPERDRIVE.connectionString)
     const session = await createAuth(database).api.getSession({
       headers,
       query: { disableCookieCache: true, disableRefresh: true },
@@ -74,6 +83,7 @@ export async function saveAdminContent(input: unknown) {
     }
     return { ok: true as const, content: await writeContent(database, content) }
   } catch (error) {
+    if (!(error instanceof ContentConflict)) logServerError('content.save')
     return {
       ok: false as const,
       message:
@@ -82,6 +92,8 @@ export async function saveAdminContent(input: unknown) {
           : 'Unable to save content. Your edits are still here. Please try again.',
     }
   } finally {
-    await database.$disconnect()
+    await database?.$disconnect().catch(() => {
+      logServerError('content.cleanup')
+    })
   }
 }

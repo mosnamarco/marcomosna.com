@@ -7,8 +7,9 @@ import { JsxEmit, ModuleKind, transpileModule } from 'typescript'
 import * as templates from '../../src/lib/inquiry-template.ts'
 import * as media from '../../src/lib/media.ts'
 import * as inquiry from '../../src/lib/inquiry.ts'
+import { InputError } from '../../src/lib/input-error.ts'
 
-function harness() {
+function harness(throwOnSave = false) {
   const states: any[] = []
   const refs: any[] = []
   const callbacks: { value: unknown; deps: unknown[] }[] = []
@@ -23,6 +24,7 @@ function harness() {
   const Message = () => null
   const Image = () => null
   const imports: Record<string, unknown> = {
+    '../lib/input-error': { InputError },
     react: {
       ...React,
       useState: (initial: unknown) => {
@@ -72,6 +74,7 @@ function harness() {
         data: templates.EmailTemplate
       }) => {
         saves++
+        if (throwOnSave) throw new Error('private backend diagnostic')
         submitted.push(data)
         return fail
           ? { ok: false, message: 'Try again' }
@@ -93,6 +96,7 @@ function harness() {
     {
       exports: moduleExports,
       React,
+      Error,
       URL: {
         createObjectURL: () => 'blob:test-image',
         revokeObjectURL: (url: string) => revoked.push(url),
@@ -134,6 +138,25 @@ function harness() {
     },
   }
 }
+
+test('Email editor: unexpected save exceptions do not expose diagnostics', async () => {
+  const editor = harness(true)
+  await editor
+    .render()
+    .nodes.find((node) => node.type === 'button')!
+    .props.onClick()
+  editor.render().message.props.onChange('<p>Keep draft</p>')
+  await editor.render().form.props.onSubmit({ preventDefault() {} })
+  const status = editor
+    .render()
+    .nodes.find((node) => node.props.role === 'status')!
+  assert.doesNotMatch(
+    String(status.props.children),
+    /private backend diagnostic/,
+  )
+  assert.match(String(status.props.children), /Unable to save/)
+  assert.equal(editor.render().message.props.value, '<p>Keep draft</p>')
+})
 
 test('Email editor: typing and unrelated edits preserve the message callback subscription', async () => {
   const editor = harness()

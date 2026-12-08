@@ -14,6 +14,8 @@ import * as contentHelpers from '../../src/lib/content.ts'
 import * as mediaHelpers from '../../src/lib/media.ts'
 import * as adminContent from '../../src/lib/admin-content.ts'
 import * as stagedImages from '../../src/lib/staged-images.ts'
+import { logServerError } from '../../src/lib/server-logger.server.ts'
+import { InputError } from '../../src/lib/input-error.ts'
 
 function loadComponent(
   file: string,
@@ -171,6 +173,7 @@ test('Portrait: configured images retain their description and reserved dimensio
 })
 
 const contentManagerImports = {
+  '../lib/input-error': { InputError },
   './SettingsTabs': loadComponent('SettingsTabs', {}),
   '../lib/admin-content': adminContent,
   react: React,
@@ -294,6 +297,7 @@ function renderPage(adminPage: string, error?: string, token?: string) {
     headers?: () => Record<string, string>
   } = {}
   const imports: Record<string, unknown> = {
+    '../lib/server-logger.server': { logServerError },
     react: React,
     '@tanstack/react-router': {
       createFileRoute: () => (options: { component: React.ComponentType }) => {
@@ -350,6 +354,145 @@ test('Admin page: password login offers verified setup without public registrati
   assert.match(html, /type="password"/)
   assert.match(html, /First time or forgot password/)
   assert.doesNotMatch(html, /Send login link|Create account/)
+})
+
+test('Admin session failures stay contained and cleanup does not override authorization', async () => {
+  for (const failure of ['init', 'session', 'cleanup']) {
+    let handler: () => Promise<any> = async () => assert.fail('Missing handler')
+    const imports: Record<string, unknown> = {
+      '../lib/server-logger.server': { logServerError },
+      react: React,
+      '@tanstack/react-router': {
+        createFileRoute: () => (options: unknown) => options,
+      },
+      '@tanstack/react-start': {
+        createServerFn: () => ({
+          handler: (fn: typeof handler) => {
+            handler = fn
+            return fn
+          },
+        }),
+      },
+      '@tanstack/react-start/server': {
+        getRequestHeaders: () => new Headers(),
+        setResponseHeaders() {},
+      },
+      'cloudflare:workers': {
+        env: { HYPERDRIVE: { connectionString: 'fake' } },
+      },
+      '../prisma/db': {
+        createDb: () => {
+          if (failure === 'init') throw new Error('private initialization')
+          return {
+            $disconnect: async () => {
+              if (failure === 'cleanup') throw new Error('private cleanup')
+            },
+          }
+        },
+      },
+      '../lib/auth': {
+        createAuth: () => ({
+          api: {
+            getSession: async () => {
+              if (failure === 'session') throw new Error('private session')
+              return null
+            },
+          },
+        }),
+      },
+      '../lib/admin-auth': { getAdminPageState },
+      '../lib/security-headers': { securityHeaders },
+      '../lib/content-store.server': {},
+      '../components/ContentManager': ContentManager,
+      '../components/AdminAuthForm': () => null,
+    }
+    runInNewContext(outputText, {
+      exports: {},
+      React,
+      Headers,
+      process: { env: { ALLOWED_EMAIL_LOGIN: 'owner@example.com' } },
+      require: (name: string) => {
+        assert.ok(name in imports)
+        return imports[name]
+      },
+    })
+    const result = await handler()
+    assert.equal(
+      result.adminPage,
+      failure === 'cleanup' ? 'login' : 'unavailable',
+    )
+    assert.doesNotMatch(JSON.stringify(result), /private/)
+    assert.equal(result.content, null)
+  }
+  const html = renderPage('unavailable')
+  assert.match(html, /Admin unavailable/)
+  assert.match(html, /Try again/)
+  assert.doesNotMatch(html, /type="password"|Site settings/)
+})
+
+test('Content manager hides unexpected save diagnostics', async () => {
+  for (const validation of [false, true]) {
+    let stateIndex = 0
+    let statuses = { hero: '', projects: '' }
+    const Manager = loadComponent(
+      'ContentManager',
+      {
+        ...contentManagerImports,
+        react: {
+          ...React,
+          useState: (initial: any) => {
+            const index = stateIndex++
+            return [
+              index === 0
+                ? {
+                    ...defaultContent,
+                    header: {
+                      ...defaultContent.header,
+                      caption: 'Changed',
+                      ...(validation
+                        ? {
+                            imageUrl:
+                              '/media/00000000-0000-4000-8000-000000000001.png',
+                            imageAlt: '',
+                          }
+                        : {}),
+                    },
+                  }
+                : initial,
+              (value: any) => {
+                if (index === 3) statuses = value(statuses)
+              },
+            ]
+          },
+          useEffect() {},
+          useRef: (current: unknown) => ({ current }),
+        },
+        'motion/react': { ...Motion, useReducedMotion: () => false },
+        '../lib/content-functions': {
+          saveContent: async () => {
+            throw new Error('private backend diagnostic')
+          },
+        },
+      },
+      { Error },
+    ) as React.FunctionComponent<any>
+    let form: React.ReactElement<any> | undefined
+    function visit(node: React.ReactNode) {
+      React.Children.forEach(node, (child) => {
+        if (!React.isValidElement<{ children?: React.ReactNode }>(child)) return
+        if (child.type === 'form' && !form) form = child
+        visit(child.props.children)
+      })
+    }
+    visit(Manager({ initialContent: defaultContent }) as React.ReactElement)
+    assert.ok(form)
+    await form.props.onSubmit({ preventDefault() {} })
+    assert.match(
+      statuses.hero,
+      validation ? /Header image description/ : /Unable to save/,
+    )
+    assert.doesNotMatch(statuses.hero, /private backend diagnostic/)
+  }
 })
 
 test('Admin page: authenticated admin sees content', () => {
@@ -435,6 +578,7 @@ test('Admin route retains setup token when URL scrubbing notifies the router', (
   let retained: string | undefined
   let component: React.FunctionComponent<any> | undefined
   const imports: Record<string, unknown> = {
+    '../lib/server-logger.server': { logServerError },
     react: {
       useState: (initial: string | undefined) => {
         retained ??= initial

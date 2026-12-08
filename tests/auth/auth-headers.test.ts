@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { handleAdminAuthRequest } from '../../src/lib/admin-registration.ts'
 
-test('Auth headers protect success, redirects, denials, and failures', async () => {
+test('Auth headers protect success, redirects, denials, and failures', async (t) => {
+  const errorLog = t.mock.method(console, 'error', () => {})
   for (const [path, method, origin, status] of [
     ['sign-in/email', 'POST', 'http://localhost:5173', 200],
     ['sign-out', 'POST', 'http://localhost:5173', 404],
@@ -23,6 +24,11 @@ test('Auth headers protect success, redirects, denials, and failures', async () 
       },
     )
     assert.equal(response.status, status === 500 ? 503 : status)
+    if (response.status === 503) {
+      assert.deepEqual(await response.json(), {
+        message: 'Unable to complete the request. Please try again.',
+      })
+    }
     assert.equal(response.headers.get('cache-control'), 'no-store')
     assert.equal(response.headers.get('referrer-policy'), 'no-referrer')
     assert.equal(response.headers.get('x-frame-options'), 'DENY')
@@ -32,6 +38,13 @@ test('Auth headers protect success, redirects, denials, and failures', async () 
       /frame-ancestors 'none'/,
     )
   }
+  assert.deepEqual(
+    errorLog.mock.calls.map((call) => call.arguments),
+    [
+      ['Admin authentication request failed.'],
+      ['Admin authentication request failed.'],
+    ],
+  )
 })
 
 test('Dash requests reach the handler without a same-origin header', async () => {

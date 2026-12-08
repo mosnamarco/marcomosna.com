@@ -1,6 +1,7 @@
 import { validateContent } from './content.ts'
 import { isMediaPath } from './media.ts'
 import { checkImageDecodes } from './image-integrity.ts'
+import { InputError } from './input-error.ts'
 import type { SiteContent } from './content.ts'
 
 export type StagedImage = { file: File; uploaded?: string }
@@ -31,16 +32,18 @@ export async function uploadImage(file: File): Promise<string> {
     body: file,
   })
   const result = await response.json()
-  if (
-    !response.ok ||
-    typeof result.src !== 'string' ||
-    !isMediaPath(result.src)
-  )
-    throw new Error(
-      typeof result.message === 'string'
-        ? result.message
-        : 'Image upload failed. Please try saving again.',
-    )
+  if (!response.ok) {
+    // Never promote arbitrary response text to a trusted validation message.
+    if (response.status === 401)
+      throw new InputError('Log in as the admin before uploading.')
+    if (response.status === 413)
+      throw new InputError('Images must be 5 MB or smaller.')
+    if (response.status === 415)
+      throw new InputError('Choose a valid PNG, JPEG, WebP or GIF image.')
+    throw new Error('Image upload failed. Please try saving again.')
+  }
+  if (typeof result.src !== 'string' || !isMediaPath(result.src))
+    throw new Error('Image upload failed. Please try saving again.')
   return result.src
 }
 

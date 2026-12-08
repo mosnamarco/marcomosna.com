@@ -1,3 +1,5 @@
+import { InputError } from './input-error.ts'
+
 import { isMediaPath } from './media.ts'
 
 export type ContentProject = {
@@ -20,7 +22,7 @@ export type SiteContent = {
 
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value))
-    throw new Error('Content must be an object.')
+    throw new InputError('Content must be an object.')
   return value as Record<string, unknown>
 }
 
@@ -30,7 +32,7 @@ function text(value: unknown, label: string, max: number, required = true) {
     value.length > max ||
     (required && !value.trim())
   )
-    throw new Error(
+    throw new InputError(
       `${label} ${required ? 'is required and ' : ''}must be at most ${max} characters.`,
     )
   return value.trim()
@@ -46,13 +48,13 @@ function url(value: unknown, label: string, required = true) {
   } catch {
     // Give malformed and unsafe URLs the same actionable validation message.
   }
-  throw new Error(`${label} must be an HTTPS URL without credentials.`)
+  throw new InputError(`${label} must be an HTTPS URL without credentials.`)
 }
 
 function imagePath(value: unknown) {
   const result = text(value, 'Image', 100, false)
   if (result && !isMediaPath(result))
-    throw new Error(
+    throw new InputError(
       'Upload images using the image picker. External image URLs are no longer supported.',
     )
   return result
@@ -80,10 +82,10 @@ export function discardExternalImages(content: SiteContent): SiteContent {
 export function validateContent(input: unknown): SiteContent {
   const value = record(input)
   if (!Number.isSafeInteger(value.revision) || Number(value.revision) < 0)
-    throw new Error('Invalid content revision. Reload the page.')
+    throw new InputError('Invalid content revision. Reload the page.')
   const header = record(value.header)
   if (!Array.isArray(value.projects) || value.projects.length > 50)
-    throw new Error('You can save up to 50 projects.')
+    throw new InputError('You can save up to 50 projects.')
   const ids = new Set<string>()
   const projects = value.projects.map((inputProject): ContentProject => {
     const project = record(inputProject)
@@ -94,20 +96,20 @@ export function validateContent(input: unknown): SiteContent {
       ) ||
       ids.has(id)
     )
-      throw new Error('Every project must have a unique valid ID.')
+      throw new InputError('Every project must have a unique valid ID.')
     ids.add(id)
     const imageUrl = imagePath(project.imageUrl)
     if (
       !Array.isArray(project.technologies) ||
       project.technologies.length > 20
     )
-      throw new Error('Each project can have up to 20 technologies.')
+      throw new InputError('Each project can have up to 20 technologies.')
     const names = new Set<string>()
     const technologies = project.technologies.map((inputTechnology) => {
       const technology = record(inputTechnology)
       const name = text(technology.name, 'Technology name', 80)
       if (names.has(name.toLowerCase()))
-        throw new Error('Use each technology only once per project.')
+        throw new InputError('Use each technology only once per project.')
       names.add(name.toLowerCase())
       return { name, icon: imagePath(technology.icon) }
     })

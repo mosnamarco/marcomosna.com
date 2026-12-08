@@ -1,4 +1,5 @@
 import { Pool } from 'pg'
+import { logServerError } from './server-logger.server.ts'
 
 export function createDatabasePool(connectionString: string | undefined) {
   const url = connectionString?.trim()
@@ -10,7 +11,7 @@ export function createDatabasePool(connectionString: string | undefined) {
     max: 5,
   })
   pool.on('error', () => {
-    console.error('Database idle connection failed.')
+    logServerError('database.idle')
   })
   return pool
 }

@@ -376,6 +376,9 @@ the existing portfolio content from [src/data/default-content.ts](src/data/defau
 The first save persists that content; saving an empty project list intentionally
 removes all project cards. The homepage retains its original content if the content
 tables have not been migrated yet; the admin page reports the missing setup.
+Other content-loading failures show a temporary-unavailability page with HTTP 503
+and no-store caching instead of republishing the original projects. Known form and
+image validation errors remain visible; unexpected failures use generic messages.
 
 Each save checks the current verified admin session and request origin, validates
 the content, and writes it in one transaction. A revision check rejects stale edits

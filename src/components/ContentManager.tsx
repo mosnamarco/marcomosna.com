@@ -15,6 +15,7 @@ import { projectCardProps } from '../lib/content'
 import { mapContentImages, prepareImageSave } from '../lib/staged-images'
 import type { StagedImage } from '../lib/staged-images'
 import { saveContent } from '../lib/content-functions'
+import { InputError } from '../lib/input-error'
 import type { ContentProject, SiteContent } from '../lib/content'
 
 export default function ContentManager({
@@ -138,7 +139,9 @@ export default function ContentManager({
       }
     } catch (error) {
       report(
-        `${error instanceof Error ? error.message : 'Unable to save.'} Your edits are still here. Please try saving again.`,
+        error instanceof InputError
+          ? error.message
+          : 'Unable to save. Check your fields and images, then try again. Your edits are still here.',
       )
     } finally {
       saving.current = false

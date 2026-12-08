@@ -19,6 +19,10 @@ export default [
       'eslint.config.js',
       'prettier.config.js',
       'src/prisma/generated/**',
+      '.agents/skills/**',
+      '.claude/skills/**',
+      '.cursor/skills/**',
+      '.devin/skills/**',
     ],
   },
 ]

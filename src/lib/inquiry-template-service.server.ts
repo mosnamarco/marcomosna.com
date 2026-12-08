@@ -16,6 +16,7 @@ import {
 } from './inquiry-template-store'
 import { validateEmailTemplate } from './inquiry-template'
 import { MAX_IMAGE_BYTES } from './media'
+import { logServerError } from './server-logger.server'
 
 export async function manageInquiryTemplate(save?: { input: unknown }) {
   setResponseHeaders(
@@ -24,8 +25,9 @@ export async function manageInquiryTemplate(save?: { input: unknown }) {
   const headers = getRequestHeaders()
   if (save && headers.get('origin') !== getRequestUrl().origin)
     return { ok: false as const, message: 'Save from this site’s admin page.' }
-  const database = createDb(env.HYPERDRIVE.connectionString)
+  let database: ReturnType<typeof createDb> | undefined
   try {
+    database = createDb(env.HYPERDRIVE.connectionString)
     const session = await createAuth(database).api.getSession({
       headers,
       query: { disableCookieCache: true, disableRefresh: true },
@@ -95,12 +97,15 @@ export async function manageInquiryTemplate(save?: { input: unknown }) {
       throw error
     }
   } catch {
+    logServerError('email.request')
     return {
       ok: false as const,
       message:
         'Unable to load or save the email. Check the database and image storage, then try again. Your edits are still here.',
     }
   } finally {
-    await database.$disconnect()
+    await database?.$disconnect().catch(() => {
+      logServerError('email.cleanup')
+    })
   }
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { defaultContent } from '../../src/data/default-content.ts'
 import { prepareImageSave } from '../../src/lib/staged-images.ts'
+import { InputError } from '../../src/lib/input-error.ts'
 
 const path = '/media/00000000-0000-4000-8000-000000000001.png'
 
@@ -68,7 +69,8 @@ test('Image save: reject decoder failures and release successfully decoded bitma
     checkImageDecodes(file, async () => {
       throw new Error('Bad pixels')
     }),
-    /could not be decoded/,
+    (error: unknown) =>
+      error instanceof InputError && /could not be decoded/.test(error.message),
   )
   let closed = false
   await checkImageDecodes(file, async () => ({

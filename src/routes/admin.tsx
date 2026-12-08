@@ -13,14 +13,16 @@ import { securityHeaders } from '../lib/security-headers'
 import ContentManager from '../components/ContentManager'
 import AdminAuthForm from '../components/AdminAuthForm'
 import { readContent } from '../lib/content-store.server'
+import { logServerError } from '../lib/server-logger.server'
 import type { SiteContent } from '../lib/content'
 
 const requireAdmin = createServerFn({ method: 'GET' }).handler(async () => {
   setResponseHeaders(
     new Headers({ ...securityHeaders, 'Cache-Control': 'private, no-store' }),
   )
-  const database = createDb(env.HYPERDRIVE.connectionString)
+  let database: ReturnType<typeof createDb> | undefined
   try {
+    database = createDb(env.HYPERDRIVE.connectionString)
     const auth = createAuth(database)
     const session = await auth.api.getSession({
       headers: getRequestHeaders(),
@@ -48,8 +50,17 @@ const requireAdmin = createServerFn({ method: 'GET' }).handler(async () => {
       content,
       contentError,
     }
+  } catch {
+    logServerError('admin.session')
+    return {
+      adminPage: 'unavailable' as const,
+      content: null,
+      contentError: 'Admin is temporarily unavailable. Please try again later.',
+    }
   } finally {
-    await database.$disconnect()
+    await database?.$disconnect().catch(() => {
+      logServerError('admin.cleanup')
+    })
   }
 })
 
@@ -82,6 +93,14 @@ function RouteComponent() {
   const { error, token } = Route.useSearch()
   // Keep the token while Sentinel's URL scrub updates router search state.
   const [setupToken] = useState(token)
+  if (adminPage === 'unavailable')
+    return (
+      <main className="policy-page" aria-labelledby="admin-unavailable-heading">
+        <h1 id="admin-unavailable-heading">Admin unavailable</h1>
+        <p role="alert">{contentError}</p>
+        <a href="/admin">Try again</a>
+      </main>
+    )
   if (setupToken || adminPage !== 'admin')
     return <AdminAuthForm token={setupToken} error={error} />
   if (!content)

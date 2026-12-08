@@ -44,6 +44,7 @@ function App() {
   const navigate = Route.useNavigate()
 
   useEffect(() => {
+    if (!content) return
     const sections = ['home', 'work', 'contact'].map((id) =>
       document.getElementById(id)!,
     )
@@ -86,7 +87,24 @@ function App() {
       clearTimeout(timer)
       window.removeEventListener('scroll', onScroll)
     }
-  }, [navigate])
+  }, [navigate, content])
+
+  if (!content)
+    return (
+      <main
+        className="policy-page"
+        aria-labelledby="content-unavailable-heading"
+      >
+        <h1 id="content-unavailable-heading">
+          Portfolio temporarily unavailable
+        </h1>
+        <p>
+          Please try again later or email{' '}
+          <a href="mailto:hello@marcomosna.com">hello@marcomosna.com</a>.
+        </p>
+        <a href="/">Try again</a>
+      </main>
+    )
 
   return (
     <MotionConfig reducedMotion="user">

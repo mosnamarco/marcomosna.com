@@ -10,6 +10,7 @@ import {
   validateContent,
 } from '../../src/lib/content.ts'
 import { securityHeaders } from '../../src/lib/security-headers.ts'
+import { logServerError } from '../../src/lib/server-logger.server.ts'
 import type { PrismaClient } from '../../src/prisma/generated/client.ts'
 import type * as ContentStore from '../../src/lib/content-store.server.ts'
 import type * as ContentService from '../../src/lib/content-service.server.ts'
@@ -167,10 +168,19 @@ test('Content store: failed project insertion rolls back header, revision, and p
   assert.equal(loaded.projects.length, 6)
 })
 
-function serviceHarness(session: unknown, origin = 'https://example.com') {
+function serviceHarness(
+  session: unknown,
+  origin = 'https://example.com',
+  failure = '',
+) {
   const harness = databaseHarness()
+  if (failure === 'cleanup')
+    harness.database.$disconnect = async () => {
+      throw new Error('private cleanup details')
+    }
   let sessionCalls = 0
   const service = loadModule<typeof ContentService>('content-service.server', {
+    './server-logger.server': { logServerError },
     'cloudflare:workers': {
       env: { HYPERDRIVE: { connectionString: 'test-only' } },
     },
@@ -179,8 +189,15 @@ function serviceHarness(session: unknown, origin = 'https://example.com') {
       getRequestUrl: () => new URL('https://example.com/_server/save'),
       setResponseHeaders: (headers: Headers) =>
         assert.equal(headers.get('cache-control'), 'private, no-store'),
+      setResponseStatus: (status: number) => assert.equal(status, 503),
     },
-    '../prisma/db': { createDb: () => harness.database },
+    '../prisma/db': {
+      createDb: () => {
+        if (failure === 'init')
+          throw new Error('private initialization details')
+        return harness.database
+      },
+    },
     './auth': {
       createAuth: () => ({
         api: {
@@ -201,6 +218,22 @@ function serviceHarness(session: unknown, origin = 'https://example.com') {
   })
   return { ...harness, ...service, sessionCalls: () => sessionCalls }
 }
+
+test('Content services: initialization and cleanup cannot leak or override results', async () => {
+  for (const failure of ['init', 'cleanup']) {
+    const harness = serviceHarness(
+      { user: { email: 'owner@example.com', emailVerified: true } },
+      'https://example.com',
+      failure,
+    )
+    const saved = await harness.saveAdminContent(defaultContent)
+    assert.equal(saved.ok, failure === 'cleanup')
+    assert.doesNotMatch(JSON.stringify(saved), /private/)
+    const content = await harness.loadPublicContent()
+    if (failure === 'init') assert.equal(content, null)
+    else assert.equal(content?.projects.length, 6)
+  }
+})
 
 test('Content saves: reject absent, unverified and non-allowlisted sessions before writing', async () => {
   for (const session of [
