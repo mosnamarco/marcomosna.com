@@ -1,5 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
 @import 'tailwindcss';
+@import './routes/design-preview.css';
+
 
 @theme {
   --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
@@ -203,19 +204,46 @@ body > footer {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+/* The redesigned pages place their eyebrow and preview notice at the top.
+   Reserve the header's actual height so neither sits beneath the navigation. */
+.site-header:has(+ .design-preview) {
+  position: relative;
+  inset: auto;
+}
+
+.site-header.site-header-home {
+  position: relative;
+  inset: auto;
+  width: auto;
+  margin-inline: clamp(20px, 6vw, 100px);
+  padding: 20px 0;
+  border-bottom: 1px solid #bcbcb4;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  color: #171713;
+}
+
+.site-header-home::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(-1 * clamp(20px, 6vw, 100px));
+  z-index: -1;
+  background: #f7f6f0;
+}
+
 .site-logo {
   display: block;
   flex-shrink: 0;
 }
 
-.site-header nav {
+.site-navigation {
   display: flex;
   align-items: center;
   gap: 28px;
   font-size: 14px;
 }
 
-.site-header nav a {
+.site-navigation a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -869,7 +897,7 @@ a.project-link:focus-visible {
 }
 
 @media (max-width: 600px) {
-  .site-header nav {
+  .site-navigation {
     gap: 16px;
   }
 
@@ -2066,4 +2094,21 @@ a.project-link:focus-visible {
   padding: 12px 0;
   border: 0;
   border-top: 1px solid #ccc;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .animate-entrance-up,
+  details[open] > .details-content {
+    animation: entrance-up 0.18s ease-out both;
+  }
+}
+
+@keyframes entrance-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }

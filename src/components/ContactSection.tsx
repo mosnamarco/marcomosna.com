@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useReducedMotion } from 'motion/react'
-import * as motion from 'motion/react-m'
 import { Link } from '@tanstack/react-router'
-import SectionDivider from './SectionDivider'
 import Turnstile from './Turnstile'
 import { PROJECT_TYPES } from '../lib/inquiry'
 import {
@@ -19,7 +16,6 @@ const sliders = [
 ] as const
 
 export default function ContactSection() {
-  const reduceMotion = useReducedMotion()
   const [balance, setBalance] = useState(initialBalance)
   const [siteKey, setSiteKey] = useState('')
   const [token, setToken] = useState('')
@@ -73,74 +69,80 @@ export default function ContactSection() {
   return (
     <section
       id="contact"
-      className="contact-section"
+      className="preview-contact"
       aria-labelledby="contact-heading"
     >
-      <SectionDivider id="contact-heading">
-        <Link to="/" hash="contact">
-          want something built?
-        </Link>
-      </SectionDivider>
-      <div className="contact-grid">
-        <motion.div
-          className="project-planner"
-          initial={{ x: -72, opacity: 0 }}
-          whileInView={{ x: 0, opacity: 1 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 1, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <h3>A clear scope. A realistic plan.</h3>
-          <div className="planner-sliders">
-            {sliders.map(({ key, label, low, high }) => (
-              <div className="planner-control" key={key}>
-                <label htmlFor={`plan-${key}`}>{label}</label>
-                <input
-                  id={`plan-${key}`}
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={1}
-                  value={balance[key]}
-                  aria-describedby="planner-help"
-                  aria-valuetext={`${balance[key]} out of 100; ${low} to ${high}`}
-                  style={
-                    { '--range-fill': `${balance[key]}%` } as CSSProperties
-                  }
-                  onChange={(event) =>
-                    setBalance((previous) =>
-                      updateBalance(previous, key, Number(event.target.value)),
-                    )
-                  }
-                />
-                <div className="range-endpoints" aria-hidden="true">
-                  <span>{low}</span>
-                  <span>{high}</span>
+      <div>
+        <p className="preview-kicker">HAVE AN IDEA?</p>
+        <h2 id="contact-heading">
+          Let’s make
+          <br />
+          <em>a plan.</em>
+        </h2>
+        <p className="preview-contact-intro">
+          Tell me what you’re working on, what matters most, and the constraints
+          you’re working within.
+        </p>
+        <details className="preview-planner-details">
+          <summary>Explore scope, timeline, and budget</summary>
+          <div className="project-planner">
+            <h3>A clear scope. A realistic plan.</h3>
+            <div className="planner-sliders">
+              {sliders.map(({ key, label, low, high }) => (
+                <div className="planner-control" key={key}>
+                  <label htmlFor={`plan-${key}`}>{label}</label>
+                  <input
+                    id={`plan-${key}`}
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={balance[key]}
+                    aria-describedby="planner-help"
+                    aria-valuetext={`${balance[key]} out of 100; ${low} to ${high}`}
+                    style={
+                      { '--range-fill': `${balance[key]}%` } as CSSProperties
+                    }
+                    onChange={(event) =>
+                      setBalance((previous) =>
+                        updateBalance(
+                          previous,
+                          key,
+                          Number(event.target.value),
+                        ),
+                      )
+                    }
+                  />
+                  <div className="range-endpoints" aria-hidden="true">
+                    <span>{low}</span>
+                    <span>{high}</span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
+            <p id="planner-help" className="planner-help">
+              Example project balance—not a quote. Sliders adjust together;
+              timeline means time available.
+            </p>
+            <div
+              className="planner-result"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              <h4>{recommendation.title}</h4>
+              <p>{recommendation.description}</p>
+            </div>
           </div>
-          <p id="planner-help" className="planner-help">
-            Example project balance—not a quote. Sliders adjust together;
-            timeline means time available.
-          </p>
-          <div
-            className="planner-result"
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-          >
-            <h4>{recommendation.title}</h4>
-            <p>{recommendation.description}</p>
-          </div>
-        </motion.div>
-
+        </details>
+        <p className="preview-contact-intro">
+          Prefer email?{' '}
+          <a href="mailto:hello@marcomosna.com">hello@marcomosna.com</a>
+        </p>
+      </div>
+      <div className="preview-inquiry">
         {sent ? (
-          <motion.div
-            className="inquiry-success"
-            initial={reduceMotion ? false : { opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reduceMotion ? 0 : 0.3, ease: 'easeOut' }}
-          >
+          <div className="inquiry-success animate-entrance-up">
             <h3 ref={successHeading} tabIndex={-1}>
               Thank you for your inquiry!
             </h3>
@@ -159,14 +161,10 @@ export default function ContactSection() {
             >
               Send another inquiry <span aria-hidden="true">→</span>
             </button>
-          </motion.div>
+          </div>
         ) : (
-          <motion.form
+          <form
             ref={inquiryForm}
-            initial={reduceMotion ? false : { x: 16, opacity: 0 }}
-            whileInView={{ x: 0, opacity: 1 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: reduceMotion ? 0 : 0.3, ease: 'easeOut' }}
             className="inquiry-form"
             aria-label="Project inquiry"
             aria-describedby="inquiry-status inquiry-privacy"
@@ -274,15 +272,8 @@ export default function ContactSection() {
             <p id="inquiry-status" role="status" aria-live="polite">
               {status}
             </p>
-          </motion.form>
+          </form>
         )}
-      </div>
-      <div className="contact-alternative">
-        <SectionDivider id="contact-alternative-heading">or</SectionDivider>
-        <p>
-          Prefer email?{' '}
-          <a href="mailto:hello@marcomosna.com">hello@marcomosna.com</a>
-        </p>
       </div>
     </section>
   )

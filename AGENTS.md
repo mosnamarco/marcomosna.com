@@ -85,11 +85,10 @@ Follow [Google's SEO Starter Guide](https://developers.google.com/search/docs/fu
 ## Animation and interaction
 
 - Use CSS transitions or keyframes for small, isolated visual effects, especially hover, focus, and decorative animations used by a single element.
-- Use the installed Motion library (`motion/react`) for coordinated, multi-element, scroll-triggered, layout, or enter/exit animations. Do not install a second animation library or import from `framer-motion`.
-- Reuse existing animation patterns. Do not introduce Motion for a simple effect CSS already handles clearly.
+- Reuse existing animation patterns and native browser features. Avoid adding animation libraries for effects CSS handles clearly.
 - Interaction state and animation are separate concerns: use React state for functional behavior such as linked sliders, form state, or changing recommendations. CSS-only animation does not replace application logic.
 - Prefer animating transforms and opacity over properties that repeatedly trigger layout. Do not use scale transforms to resize a design when actual dimensions and spacing should change.
-- Respect `prefers-reduced-motion` in CSS and use Motion's reduced-motion support. Keep content and controls usable when motion is reduced.
+- Respect `prefers-reduced-motion` in CSS. Keep content and controls usable when motion is reduced.
 - Keep effects purposeful and brief. Preserve keyboard access, focus visibility, and readable content throughout animations.
 
 ## Verification

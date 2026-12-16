@@ -21,10 +21,11 @@ test('Public page: unavailable content shows recovery links without old projects
         return { useLoaderData: () => null, useNavigate: () => () => {} }
       },
     },
-    'motion/react': {},
+    'lucide-react': { FolderOpen: 'svg', MessageCircle: 'svg' },
     '../components/SelectedWork': {},
     '../components/PortraitImage': {},
     '../components/ContactSection': {},
+    '../components/HeroBackdrop': {},
     '../lib/current-section': {},
     '../lib/content-functions': {},
   }

@@ -14,7 +14,7 @@ For example, `1.2.3` represents major version 1, minor version 2, and patch vers
 
 # Getting Started
 
-Use Node.js 22.13+ and npm 11.19+ to enforce the project's install-script policy.
+Use Node.js 22.19+ and npm 11.19+ to enforce the project's install-script policy.
 To run this application:
 
 ```bash

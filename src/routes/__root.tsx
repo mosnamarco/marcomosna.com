@@ -1,6 +1,7 @@
 import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
+import { useEffect } from 'react'
 import DecorativeBackdrop from '../components/DecorativeBackdrop'
 import Footer from '../components/Footer'
 import Header from '../components/Header'
@@ -41,6 +42,20 @@ export const Route = createRootRoute({
 })
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  useEffect(() => {
+    const loadFont = () => {
+      if (document.querySelector('link[href="/fonts/manrope.css"]')) return
+      const link = document.createElement('link')
+      link.rel = 'stylesheet'
+      link.href = '/fonts/manrope.css'
+      document.head.appendChild(link)
+    }
+
+    if (document.readyState === 'complete') loadFont()
+    else window.addEventListener('load', loadFont, { once: true })
+    return () => window.removeEventListener('load', loadFont)
+  }, [])
+
   return (
     <html lang="en">
       <head>

@@ -118,7 +118,7 @@ export function inquiryDetails(
   }
 }
 
-export async function inquiryKey(secret: string, value: string) {
+async function inquiryKey(secret: string, value: string) {
   const key = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(secret),

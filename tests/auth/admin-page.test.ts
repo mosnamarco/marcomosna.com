@@ -3,8 +3,6 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import * as React from 'react'
-import * as ReactDOM from 'react-dom'
-import * as Motion from 'motion/react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { JsxEmit, ModuleKind, transpileModule } from 'typescript'
 import { getAdminPageState } from '../../src/lib/admin-auth.ts'
@@ -187,23 +185,40 @@ const contentManagerImports = {
     react: React,
     '../lib/media': mediaHelpers,
   }),
-  'motion/react': Motion,
   './AnimatedDetails': loadComponent('AnimatedDetails', {
     react: React,
-    'react-dom': ReactDOM,
-    'motion/react': Motion,
   }),
   './SectionDivider': loadComponent('SectionDivider', {}),
   './InquiryEmailEditor': () =>
     React.createElement('section', null, 'Inquiry confirmation email'),
   './ProjectCard': loadComponent('ProjectCard', {
     './FallbackImage': loadComponent('FallbackImage', fallbackImageImports),
+    'lucide-react': { ExternalLink: 'svg' },
   }),
   './PortraitImage': PortraitImage,
   '../lib/content': contentHelpers,
   '../lib/content-functions': {},
 }
 const ContentManager = loadComponent('ContentManager', contentManagerImports)
+
+test('Project details reveal invalid fields and notify when opened', () => {
+  let opened = 0
+  const Details = loadComponent('AnimatedDetails', {
+    react: { ...React, useState: (initial: boolean) => [initial] },
+  }) as React.FunctionComponent<any>
+  const tree = Details({
+    label: 'Edit',
+    onOpen: () => opened++,
+  }) as React.ReactElement<any>
+  const details = { open: false }
+  tree.props.onInvalidCapture({ currentTarget: details })
+  assert.equal(details.open, true)
+  tree.props.onToggle({ currentTarget: details })
+  assert.equal(opened, 1)
+  details.open = false
+  tree.props.onToggle({ currentTarget: details })
+  assert.equal(opened, 1)
+})
 
 test('Content manager: block dirty internal navigation, allow confirmation, and block during save', () => {
   for (const [dirty, pending] of [
@@ -236,7 +251,6 @@ test('Content manager: block dirty internal navigation, allow confirmation, and 
           useEffect: () => {},
           useRef: (current: unknown) => ({ current }),
         },
-        'motion/react': { ...Motion, useReducedMotion: () => false },
         '@tanstack/react-router': {
           useBlocker: (value: unknown) => {
             options = value
@@ -513,7 +527,6 @@ test('Content manager hides unexpected save diagnostics', async () => {
           useEffect() {},
           useRef: (current: unknown) => ({ current }),
         },
-        'motion/react': { ...Motion, useReducedMotion: () => false },
         '../lib/content-functions': {
           saveContent: async () => {
             throw new Error('private backend diagnostic')

@@ -40,11 +40,6 @@ test('Contact verification: no network work until form focus; unverified submiss
         }
       },
     },
-    'motion/react': {
-      motion: { div: 'div', form: 'form' },
-      useReducedMotion: () => false,
-    },
-    'motion/react-m': { div: 'div', form: 'form' },
     '@tanstack/react-router': { Link: 'a' },
     './SectionDivider': { default: 'div' },
     './Turnstile': { default: 'div' },

@@ -1,11 +1,14 @@
 import { useEffect } from 'react'
+import { useRouterState } from '@tanstack/react-router'
 import {
   clearPointerCoordinates,
   setPointerCoordinates,
 } from '../lib/pointer-coordinates'
 
 export default function DecorativeBackdrop() {
+  const isHome = useRouterState({ select: (state) => state.location.pathname === '/' })
   useEffect(() => {
+    if (isHome) return
     const pointerTracking = window.matchMedia(
       '(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)',
     )
@@ -20,11 +23,11 @@ export default function DecorativeBackdrop() {
       window.removeEventListener('pointermove', handlePointerMove)
       clearPointerCoordinates(document.documentElement.style)
     }
-  }, [])
+  }, [isHome])
 
   return (
     <>
-      <div className="decorative-backdrop" aria-hidden="true" />
+      {!isHome && <div className="decorative-backdrop" aria-hidden="true" />}
       <div className="page-corners" aria-hidden="true">
         <span className="page-corner page-corner-top-left" />
         <span className="page-corner page-corner-top-right" />
