@@ -386,6 +386,30 @@ from another tab. Reloading after a conflict discards the local unsaved edits, s
 copy anything you need before reloading. Technology lists are validated JSON arrays
 on each project; there is no separate shared technology catalog.
 
+### Public image delivery and Lighthouse
+
+The homepage uses Cloudflare Images URL transformations for uploaded portraits,
+project previews, and technology icons. The Worker enables
+`images.url_transformations.enabled` in `wrangler.jsonc`; deploying this change
+requires Cloudflare Images transformations to be available on the deployment
+account (Cloudflare's applicable transformation limits/pricing apply). Sources
+are restricted to this zone; no external origin allowlist is added.
+
+Project previews use responsive, cropped 16:9 variants; portraits keep their
+original ratio, and icons fit within 22px without distortion. Original R2 objects
+and database references are unchanged. GIFs remain untransformed to preserve
+animation. If a transformation fails, the image retries its original URL before
+showing the existing placeholder. Local/preview environments without URL
+transformations therefore still display original images, but cannot verify the
+production bandwidth savings. Recheck Lighthouse after deployment with an
+ordinary browser session that can pass the site's Cloudflare guard.
+
+Contact verification starts only when a visitor focuses the inquiry form.
+Submission still requires a valid Turnstile token. Cloudflare controls caching
+of its challenge responses; do not override their TTL or disable verification
+to clear the Lighthouse cache warning. Immutable originals retain their existing
+one-year cache policy.
+
 ### R2 image storage setup
 
 1. In the Cloudflare account used for deployment, create a **private** R2 bucket

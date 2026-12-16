@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion, useReducedMotion } from 'motion/react'
+import { useReducedMotion } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { Link } from '@tanstack/react-router'
 import SectionDivider from './SectionDivider'
 import Turnstile from './Turnstile'
@@ -28,15 +29,20 @@ export default function ContactSection() {
   const successHeading = useRef<HTMLHeadingElement>(null)
   const inquiryForm = useRef<HTMLFormElement>(null)
   const wasSent = useRef(false)
+  const [verificationStarted, setVerificationStarted] = useState(false)
   useEffect(() => {
     if (sent) successHeading.current?.focus()
     else if (wasSent.current)
       inquiryForm.current?.querySelector<HTMLInputElement>('input')?.focus()
     wasSent.current = sent
   }, [sent])
-  const [status, setStatus] = useState('Loading security verification…')
+  const [status, setStatus] = useState(
+    'Security verification starts when you fill out the form.',
+  )
   const submitting = useRef(false)
   useEffect(() => {
+    if (!verificationStarted) return
+    setStatus('Loading security verification…')
     const controller = new AbortController()
     fetch('/api/inquiry', {
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
@@ -61,7 +67,7 @@ export default function ContactSection() {
           )
       })
     return () => controller.abort()
-  }, [])
+  }, [verificationStarted])
   const recommendation = getRecommendation(balance)
 
   return (
@@ -165,6 +171,7 @@ export default function ContactSection() {
             aria-label="Project inquiry"
             aria-describedby="inquiry-status inquiry-privacy"
             aria-busy={pending}
+            onFocusCapture={() => setVerificationStarted(true)}
             onSubmit={async (event) => {
               event.preventDefault()
               if (!token || submitting.current) return

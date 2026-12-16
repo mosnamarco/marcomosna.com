@@ -1,5 +1,5 @@
 import ProjectCard from './ProjectCard'
-import { motion } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import SectionDivider from './SectionDivider'

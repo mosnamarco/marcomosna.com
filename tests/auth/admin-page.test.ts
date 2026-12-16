@@ -42,7 +42,10 @@ function loadComponent(
   return exports.default!
 }
 
-const PortraitImage = loadComponent('PortraitImage', { react: React })
+const fallbackImageImports = { react: React, '../lib/media': mediaHelpers }
+const PortraitImage = loadComponent('PortraitImage', {
+  './FallbackImage': loadComponent('FallbackImage', fallbackImageImports),
+})
 
 test('Image picker: select files locally without submitting and retain selection on invalid files', () => {
   const ImageUpload = loadComponent('ImageUpload', {
@@ -194,7 +197,7 @@ const contentManagerImports = {
   './InquiryEmailEditor': () =>
     React.createElement('section', null, 'Inquiry confirmation email'),
   './ProjectCard': loadComponent('ProjectCard', {
-    './FallbackImage': loadComponent('FallbackImage', { react: React }),
+    './FallbackImage': loadComponent('FallbackImage', fallbackImageImports),
   }),
   './PortraitImage': PortraitImage,
   '../lib/content': contentHelpers,
@@ -254,6 +257,7 @@ test('Content manager: block dirty internal navigation, allow confirmation, and 
 test('Image fallback: failed requests and pre-hydration failures show fallback; new sources retry', () => {
   let failed: string | null = null
   const Image = loadComponent('FallbackImage', {
+    '../lib/media': mediaHelpers,
     react: {
       ...React,
       useState: () => [
@@ -280,6 +284,48 @@ test('Image fallback: failed requests and pre-hydration failures show fallback; 
   second.props.ref({ complete: true, naturalWidth: 0 })
   assert.equal(Image({ ...props, src: '/media/second.png' }), 'Placeholder')
   assert.equal(Image({ ...props, src: '' }), 'Placeholder')
+})
+
+test('Responsive fallback: a failed transformation retries the original before showing a placeholder', () => {
+  const state: Array<string | null> = []
+  let index = 0
+  const Image = loadComponent('FallbackImage', {
+    '../lib/media': mediaHelpers,
+    react: {
+      ...React,
+      useState: () => {
+        const current = index++
+        return [
+          state[current] ?? null,
+          (value: string) => {
+            state[current] = value
+          },
+        ]
+      },
+    },
+  }) as React.FunctionComponent<any>
+  const src = '/media/00000000-0000-4000-8000-000000000001.png'
+  const render = (source = src) => {
+    index = 0
+    return Image({
+      src: source,
+      variant: 'project',
+      fallback: 'Placeholder',
+    }) as React.ReactElement<any>
+  }
+  const optimized = render()
+  assert.match(optimized.props.src, /^\/cdn-cgi\/image\//)
+  assert.ok(optimized.props.srcSet)
+  optimized.props.ref({ complete: true, naturalWidth: 0 })
+  const original = render()
+  assert.equal(original.props.src, src)
+  assert.equal(original.props.srcSet, undefined)
+  original.props.onError()
+  assert.equal(render(), 'Placeholder')
+  assert.match(
+    render(src.replace('000001', '000002')).props.src,
+    /^\/cdn-cgi\/image\//,
+  )
 })
 
 // Compile the real route while isolating Worker/database imports from this render test.

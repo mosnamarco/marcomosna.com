@@ -21,7 +21,7 @@ test('Public page: unavailable content shows recovery links without old projects
         return { useLoaderData: () => null, useNavigate: () => () => {} }
       },
     },
-    'motion/react': { motion: { create: () => 'a' } },
+    'motion/react': {},
     '../components/SelectedWork': {},
     '../components/PortraitImage': {},
     '../components/ContactSection': {},

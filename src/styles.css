@@ -822,10 +822,21 @@ a.project-link:focus-visible {
   outline-offset: 4px;
 }
 
+.project-stack li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  min-height: 22px;
+}
+
 .project-stack img {
   display: block;
-  width: 22px;
-  height: 22px;
+  width: auto;
+  height: auto;
+  max-width: 22px;
+  max-height: 22px;
+  object-fit: contain;
 }
 
 .project-stack img[alt='Next.js'] {

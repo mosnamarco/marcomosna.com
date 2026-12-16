@@ -23,6 +23,7 @@ export default function ProjectCard({
         <li key={name} title={name}>
           <FallbackImage
             src={icon}
+            variant="icon"
             alt={name}
             width={22}
             height={22}
@@ -40,6 +41,7 @@ export default function ProjectCard({
         <FallbackImage
           className="project-image"
           src={image?.src ?? ''}
+          variant="project"
           alt={image?.alt ?? ''}
           width={640}
           height={360}
