@@ -108,10 +108,19 @@ export default function Turnstile({
       <div ref={container} />
       {error && (
         <>
-          <p role="status">{error}</p>
+          <p className="inquiry-error" role="alert">
+            {error}
+          </p>
           <button type="button" onClick={() => setRetry((value) => value + 1)}>
             Retry verification
           </button>
+          {action === 'contact-inquiry' && (
+            <p>
+              Need help?{' '}
+              <a href="mailto:info@marcomosna.com">Email info@marcomosna.com</a>
+              .
+            </p>
+          )}
         </>
       )}
     </div>

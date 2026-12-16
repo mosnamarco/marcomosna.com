@@ -1024,6 +1024,22 @@ a.project-link:focus-visible {
   font-size: 15px;
 }
 
+.inquiry-form .inquiry-error {
+  margin-block: 12px;
+  padding: 12px;
+  border: 1px solid #a12616;
+  background: #fff4f2;
+  color: #791c10;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.inquiry-form #inquiry-error:empty,
+.inquiry-form #inquiry-status:empty {
+  margin: 0;
+}
+
 .inquiry-success {
   align-self: start;
   padding-block: 32px;

@@ -35,6 +35,7 @@ export default function ContactSection() {
   const [status, setStatus] = useState(
     'Security verification starts when you fill out the form.',
   )
+  const [hasError, setHasError] = useState(false)
   const submitting = useRef(false)
   useEffect(() => {
     if (!verificationStarted) return
@@ -57,10 +58,12 @@ export default function ContactSection() {
         )
       })
       .catch(() => {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
+          setHasError(true)
           setStatus(
             'Online inquiries are unavailable. Please use the email below.',
           )
+        }
       })
     return () => controller.abort()
   }, [verificationStarted])
@@ -156,6 +159,7 @@ export default function ContactSection() {
                 setStatus(
                   'Complete the form and security verification to send your inquiry.',
                 )
+                setHasError(false)
                 setSent(false)
               }}
             >
@@ -167,7 +171,7 @@ export default function ContactSection() {
             ref={inquiryForm}
             className="inquiry-form"
             aria-label="Project inquiry"
-            aria-describedby="inquiry-status inquiry-privacy"
+            aria-describedby="inquiry-status inquiry-error inquiry-privacy"
             aria-busy={pending}
             onFocusCapture={() => setVerificationStarted(true)}
             onSubmit={async (event) => {
@@ -177,6 +181,7 @@ export default function ContactSection() {
               const fields = new FormData(form)
               submitting.current = true
               setPending(true)
+              setHasError(false)
               setStatus('Sending your inquiry…')
               try {
                 const response = await fetch('/api/inquiry', {
@@ -191,6 +196,7 @@ export default function ContactSection() {
                   signal: AbortSignal.timeout(20000),
                 })
                 const result = await response.json()
+                setHasError(!response.ok)
                 setStatus(
                   typeof result.message === 'string'
                     ? result.message
@@ -201,6 +207,7 @@ export default function ContactSection() {
                   setSent(true)
                 }
               } catch {
+                setHasError(true)
                 setStatus(
                   'We could not confirm delivery. Please wait before retrying or email us directly. Your form details are still here.',
                 )
@@ -264,14 +271,30 @@ export default function ContactSection() {
             <button
               type="submit"
               disabled={pending || !token}
-              aria-describedby="inquiry-status"
+              aria-describedby="inquiry-status inquiry-error"
             >
               {pending ? 'Sending…' : 'Send inquiry'}{' '}
               <span aria-hidden="true">→</span>
             </button>
             <p id="inquiry-status" role="status" aria-live="polite">
-              {status}
+              {!hasError && status}
             </p>
+            <p
+              id="inquiry-error"
+              className={hasError ? 'inquiry-error' : undefined}
+              role="alert"
+            >
+              {hasError && status}
+            </p>
+            {hasError && (
+              <p>
+                Need help?{' '}
+                <a href="mailto:info@marcomosna.com">
+                  Email info@marcomosna.com
+                </a>
+                .
+              </p>
+            )}
           </form>
         )}
       </div>
