@@ -21,7 +21,9 @@ export default function HeroBackdrop() {
 
     const draw = () => {
       context.clearRect(0, 0, width, height)
-      const x = width * (width < 700 ? 0.82 : 0.8)
+      const layoutWidth = Math.min(width, 1600)
+      const x =
+        (width - layoutWidth) / 2 + layoutWidth * (width < 700 ? 0.82 : 0.8)
       const y = height * (width < 700 ? 0.25 : 0.37)
       const radius = Math.min(width * 0.3, height * 0.33, 235)
       const pointerDistance = Math.hypot(pointerX - x, pointerY - y)

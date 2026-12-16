@@ -89,7 +89,7 @@ function App() {
     )
 
   return (
-    <main className="design-preview">
+    <main className="design-preview homepage">
       <noscript>
         <style>{`.preview-work-heading, .project-planner, .inquiry-form { opacity: 1 !important; transform: none !important; }`}</style>
       </noscript>

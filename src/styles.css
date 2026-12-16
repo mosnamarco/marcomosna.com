@@ -1,7 +1,6 @@
 @import 'tailwindcss';
 @import './routes/design-preview.css';
 
-
 @theme {
   --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
 }
@@ -99,49 +98,19 @@ body > footer {
   flex-shrink: 0;
 }
 
+.site-footer {
+  padding-inline: max(
+    clamp(20px, 6vw, 100px),
+    calc((100% - 1600px) / 2 + clamp(20px, 6vw, 100px))
+  );
+}
+
 @media (hover: hover) and (pointer: fine) {
   body {
     cursor:
       url('/images/cursor.svg') 3 3,
       auto;
   }
-}
-
-.page-corners {
-  position: absolute;
-  z-index: -1;
-  inset: 12px;
-  pointer-events: none;
-}
-
-.page-corner {
-  position: absolute;
-  width: clamp(64px, 12vw, 180px);
-  aspect-ratio: 1;
-  background: url('/images/page-corner.svg') center / contain no-repeat;
-}
-
-.page-corner-top-left {
-  top: 0;
-  left: 0;
-}
-
-.page-corner-top-right {
-  top: 0;
-  right: 0;
-  transform: scaleX(-1);
-}
-
-.page-corner-bottom-left {
-  bottom: 0;
-  left: 0;
-  transform: scaleY(-1);
-}
-
-.page-corner-bottom-right {
-  bottom: 0;
-  right: 0;
-  transform: scale(-1);
 }
 
 .decorative-backdrop {
@@ -212,10 +181,14 @@ body > footer {
 }
 
 .site-header.site-header-home {
+  --home-gutter: max(
+    clamp(20px, 6vw, 100px),
+    calc((100% - 1600px) / 2 + clamp(20px, 6vw, 100px))
+  );
   position: relative;
   inset: auto;
   width: auto;
-  margin-inline: clamp(20px, 6vw, 100px);
+  margin-inline: var(--home-gutter);
   padding: 20px 0;
   border-bottom: 1px solid #bcbcb4;
   flex-wrap: wrap;
@@ -226,7 +199,10 @@ body > footer {
 .site-header-home::before {
   content: '';
   position: absolute;
-  inset: 0 calc(-1 * clamp(20px, 6vw, 100px));
+  inset: 0 auto;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
   z-index: -1;
   background: #f7f6f0;
 }

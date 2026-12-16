@@ -6,7 +6,9 @@ import {
 } from '../lib/pointer-coordinates'
 
 export default function DecorativeBackdrop() {
-  const isHome = useRouterState({ select: (state) => state.location.pathname === '/' })
+  const isHome = useRouterState({
+    select: (state) => state.location.pathname === '/',
+  })
   useEffect(() => {
     if (isHome) return
     const pointerTracking = window.matchMedia(
@@ -25,15 +27,7 @@ export default function DecorativeBackdrop() {
     }
   }, [isHome])
 
-  return (
-    <>
-      {!isHome && <div className="decorative-backdrop" aria-hidden="true" />}
-      <div className="page-corners" aria-hidden="true">
-        <span className="page-corner page-corner-top-left" />
-        <span className="page-corner page-corner-top-right" />
-        <span className="page-corner page-corner-bottom-left" />
-        <span className="page-corner page-corner-bottom-right" />
-      </div>
-    </>
-  )
+  return !isHome ? (
+    <div className="decorative-backdrop" aria-hidden="true" />
+  ) : null
 }
